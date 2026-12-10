@@ -65,40 +65,55 @@ def parse_with_heuristics(message: str) -> Dict[str, Any]:
     clean_msg = convert_bangla_digits(message)
     lower_msg = clean_msg.lower()
 
-    # 1. Detect Location
+    # 1. Detect Location (disambiguate duplicate upazila names like Companiganj in Sylhet vs Noakhali)
     matched_loc = "Feni District"
     matched_district = "Feni"
     lat = 23.0159
     lng = 91.3976
 
+    has_sylhet_hint = any(s in lower_msg for s in ["sylhet", "সিলেট", "bholaganj", "ভোলাগঞ্জ"])
+
+    key_aliases = {
+        "parshuram": ["parshuram", "porshuram", "পরশুরাম", "পরশুরামের"],
+        "fulgazi": ["fulgazi", "fulgaji", "fulgachi", "ফুলগাজী", "ফুলগাজি", "ফুলগাজীর", "ফুলগাছি"],
+        "chhagalnaiya": ["chhagalnaiya", "chagalnaiya", "chagolnaiya", "ছাগলনাইয়া", "ছাগলনাইয়ার"],
+        "daganbhuiyan": ["daganbhuiyan", "daganbhuiya", "দাগনভূঞা", "দাগনভূঁইয়া"],
+        "feni": ["feni", "ফেনী", "ফেনির", "ফেনীর"],
+        "muhuri": ["muhuri", "মুহুরী", "মুহুরি"],
+        "companiganj_sylhet": ["companiganj sylhet", "companiganj, sylhet", "কোম্পানীগঞ্জ সিলেট"],
+        "companiganj": ["companiganj", "কোম্পানীগঞ্জ", "কোম্পানিগঞ্জ"],
+        "senbagh": ["senbagh", "সেনবাগ"],
+        "begumganj": ["begumganj", "বেগমগঞ্জ"],
+        "noakhali": ["noakhali", "নোয়াখালী"],
+        "burichang": ["burichang", "বুড়িচং"],
+        "laksham": ["laksham", "laksam", "লাকসাম", "লাকসামের", "লাকশাম", "লাকশামের"],
+        "manoharganj": ["manoharganj", "monoharganj", "মনোহরগঞ্জ", "মনোহরগঞ্জের"],
+        "nangalkot": ["nangalkot", "নাঙ্গলকোট", "নাঙ্গলকোটের"],
+        "comilla": ["comilla", "কুমিল্লা"],
+        "gumti": ["gumti", "গোমতী", "গোমতি"],
+        "gowainghat": ["gowainghat", "গোয়াইনঘাট", "গোয়াইনঘাটের"],
+        "sylhet": ["sylhet", "সিলেট", "সিলেটের"],
+        "sunamganj": ["sunamganj", "সুনামগঞ্জ"],
+        "chhatak": ["chhatak", "ছাতক"]
+    }
+
     for key, data in BANGLADESH_FLOOD_COORDINATES.items():
-        # Bengali & Banglish phonetic equivalents check
-        key_aliases = {
-            "parshuram": ["parshuram", "porshuram", "পরশুরাম", "পরশুরামের"],
-            "fulgazi": ["fulgazi", "fulgaji", "fulgachi", "ফুলগাজী", "ফুলগাজি", "ফুলগাজীর", "ফুলগাছি"],
-            "chhagalnaiya": ["chhagalnaiya", "chagalnaiya", "chagolnaiya", "ছাগলনাইয়া", "ছাগলনাইয়ার"],
-            "daganbhuiyan": ["daganbhuiyan", "daganbhuiya", "দাগনভূঞা", "দাগনভূঁইয়া"],
-            "feni": ["feni", "ফেনী", "ফেনির", "ফেনীর"],
-            "muhuri": ["muhuri", "মুহুরী", "মুহুরি"],
-            "companiganj": ["companiganj", "কোম্পানীগঞ্জ", "কোম্পানিগঞ্জ"],
-            "senbagh": ["senbagh", "সেনবাগ"],
-            "begumganj": ["begumganj", "বেগমগঞ্জ"],
-            "noakhali": ["noakhali", "নোয়াখালী"],
-            "burichang": ["burichang", "বুড়িচং"],
-            "laksham": ["laksham", "laksam", "লাকসাম", "লাকসামের", "লাকশাম", "লাকশামের"],
-            "manoharganj": ["manoharganj", "monoharganj", "মনোহরগঞ্জ", "মনোহরগঞ্জের"],
-            "nangalkot": ["nangalkot", "নাঙ্গলকোট", "নাঙ্গলকোটের"],
-            "comilla": ["comilla", "কুমিল্লা"],
-            "gumti": ["gumti", "গোমতী", "গোমতি"],
-            "gowainghat": ["gowainghat", "গোয়াইনঘাট", "গোয়াইনঘাটের"],
-            "sylhet": ["sylhet", "সিলেট", "সিলেটের"],
-            "sunamganj": ["sunamganj", "সুনামগঞ্জ"],
-            "chhatak": ["chhatak", "ছাতক"]
-        }
+        if key == "companiganj" and has_sylhet_hint:
+            continue
         aliases = key_aliases.get(key, [key])
-        
+        if key == "companiganj_sylhet" and has_sylhet_hint and any(
+            a in lower_msg for a in key_aliases["companiganj"]
+        ):
+            clean_name = "Companiganj"
+            matched_loc = f"{clean_name}, {data['district']}"
+            matched_district = data["district"]
+            lat = data["lat"]
+            lng = data["lng"]
+            break
+
         if any(alias in lower_msg for alias in aliases):
-            matched_loc = key.replace("_", " ").title() + f", {data['district']}"
+            clean_name = "Companiganj" if key == "companiganj_sylhet" else key.replace("_", " ").title()
+            matched_loc = f"{clean_name}, {data['district']}"
             matched_district = data["district"]
             lat = data["lat"]
             lng = data["lng"]
@@ -147,8 +162,9 @@ def parse_with_heuristics(message: str) -> Dict[str, Any]:
     severity = 3
     is_urgent_high = any(w in lower_msg for w in [
         "ডুবে", "submerged", "dube", "roof", "ছাদ", "chhad", "পানি উঠছে", "pani uthtese",
+        "পানি বাড়ছে", "pani barche", "দ্রুত", "taratari", "urgent",
         "infant", "shishu", "শিশু", "pregnant", "গর্ববতী", "গর্ভবতী", "emergency", "মরবে",
-        "critical", "danger", "পানিবন্দি", "pani bondi", "৩ তলা", "3 tola"
+        "critical", "danger", "পানিবন্দি", "pani bondi", "3 তলা", "2 তলা", "3 tola", "2 tola"
     ])
     
     is_life_threatening = any(w in lower_msg for w in [

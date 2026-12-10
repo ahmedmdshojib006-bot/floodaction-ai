@@ -51,6 +51,7 @@ export default function App() {
   // Optimization & Dispatch State
   const [isOptimizing, setIsOptimizing] = useState(false);
   const [optimizationResult, setOptimizationResult] = useState(null);
+  const [rerouteMetrics, setRerouteMetrics] = useState(null);
   const [isApproved, setIsApproved] = useState(false);
 
   // UI Modals & Drawers
@@ -130,6 +131,7 @@ export default function App() {
       addLog('Re-initializing baseline assets & shelter headroom for fresh dispatch planning.', 'info');
     }
 
+    const tDispatch0 = performance.now();
     setTimeout(() => {
       const result = runConstrainedDispatchOptimization({
         villages: baseVillages,
@@ -139,14 +141,23 @@ export default function App() {
         nodesMap,
         surgeMultiplier
       });
+      const totalEndToEndMs = parseFloat((performance.now() - tDispatch0).toFixed(2));
 
       setOptimizationResult(result);
+      if (result.metrics) {
+        setRerouteMetrics({
+          ...result.metrics,
+          endToEndMs: totalEndToEndMs,
+          triggerSource: 'CVRP Dispatch Optimize',
+          timestamp: new Date().toISOString()
+        });
+      }
       setIsOptimizing(false);
       setIsApproved(false);
 
       result.logs.forEach(l => addLog(l, 'info'));
-      addLog(`Optimization resolved: ${result.missions.length} mission legs generated.`, 'success');
-    }, 450);
+      addLog(`Optimization resolved in ${result.metrics?.computeTimeMs ?? 0}ms compute (${result.missions.length} mission legs).`, 'success');
+    }, 150);
   }, [rankedVillages, boats, shelters, villages, channels, nodesMap, surgeMultiplier, addLog]);
 
   // Run initial optimization once
@@ -181,7 +192,8 @@ export default function App() {
 
       setTimeout(() => setBlockedAlert(null), 4500);
 
-      // Debounced recalculation within 380ms (< 500ms guaranteed)
+      // Dynamic recalculation measured end-to-end (<500ms tactical budget)
+      const tTrigger = performance.now();
       if (rerouteTimeoutRef.current) clearTimeout(rerouteTimeoutRef.current);
       rerouteTimeoutRef.current = setTimeout(() => {
         addLog('Dynamic Rerouting Engine engaged: Re-evaluating optimal waterways...', 'reroute');
@@ -193,9 +205,21 @@ export default function App() {
           nodesMap,
           surgeMultiplier
         });
+        const endToEndMs = parseFloat((performance.now() - tTrigger).toFixed(2));
         setOptimizationResult(result);
-        addLog(`Dynamic Rerouting Complete: Recalculated ${result.missions.length} viable legs.`, 'success');
-      }, 380);
+        if (result.metrics) {
+          setRerouteMetrics({
+            ...result.metrics,
+            endToEndMs,
+            triggerSource: `Channel Toggle (${channelId})`,
+            timestamp: new Date().toISOString()
+          });
+        }
+        addLog(
+          `Dynamic Rerouting Complete: ${result.metrics?.computeTimeMs ?? 0}ms algo (${result.metrics?.dijkstraAvgMs ?? 0}ms/Dijkstra query), ${endToEndMs}ms end-to-end. Recalculated ${result.missions.length} viable legs.`,
+          'success'
+        );
+      }, 40);
 
       return updated;
     });
@@ -285,7 +309,8 @@ export default function App() {
           setBlockedAlert(`🚨 TELEGRAM INTEL: ${targetName} is COLLAPSED/BLOCKED! Auto-blocked in Tactical War Room.`);
           addLog(`🚨 TELEGRAM CITIZEN INTEL: Bridge/Road collapsed at ${report.location} (${targetChannelId} closed). Initiating dynamic fleet reroute...`, 'block');
 
-          // Dynamic Rerouting of rescue boats
+          // Dynamic Rerouting of rescue boats (measured end-to-end)
+          const tTelegramTrigger = performance.now();
           setTimeout(() => {
             const result = runConstrainedDispatchOptimization({
               villages: rankedVillages,
@@ -295,9 +320,18 @@ export default function App() {
               nodesMap,
               surgeMultiplier
             });
+            const endToEndMs = parseFloat((performance.now() - tTelegramTrigger).toFixed(2));
             setOptimizationResult(result);
-            addLog(`Dynamic Rerouting Complete: Fleets rerouted away from collapsed bridge at ${report.location}.`, 'success');
-          }, 350);
+            if (result.metrics) {
+              setRerouteMetrics({
+                ...result.metrics,
+                endToEndMs,
+                triggerSource: `Telegram Hazard (${report.location})`,
+                timestamp: new Date().toISOString()
+              });
+            }
+            addLog(`Dynamic Rerouting Complete in ${result.metrics?.computeTimeMs ?? 0}ms algo (${endToEndMs}ms end-to-end): Fleets rerouted away from collapsed bridge at ${report.location}.`, 'success');
+          }, 20);
 
           return updated;
         });
@@ -609,7 +643,12 @@ export default function App() {
         {activePage === 'ai-lab' && (
           <AiLabPage
             villages={rankedVillages}
+            boats={boats}
+            shelters={shelters}
+            channels={channels}
+            nodesMap={nodesMap}
             surgeMultiplier={surgeMultiplier}
+            rerouteMetrics={rerouteMetrics}
           />
         )}
 
@@ -624,6 +663,7 @@ export default function App() {
         {activePage === 'audit' && (
           <AuditPage
             optimizationResult={optimizationResult}
+            rerouteMetrics={rerouteMetrics}
             logs={logs}
             villages={rankedVillages}
             shelters={shelters}

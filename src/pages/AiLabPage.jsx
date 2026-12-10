@@ -1,27 +1,84 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   Cpu, 
   Sliders, 
-  Activity, 
-  TrendingUp, 
-  CheckCircle, 
-  AlertTriangle, 
-  Layers, 
-  Zap, 
   BarChart3, 
-  Clock, 
   Scale, 
   RotateCcw,
-  Sparkles
+  Sparkles,
+  Play,
+  ShieldAlert
 } from 'lucide-react';
 import { sounds } from '../utils/soundEffects';
+import {
+  INITIAL_BOATS,
+  INITIAL_SHELTERS,
+  INITIAL_RIVER_CHANNELS,
+  BASE_STATION
+} from '../constants/initialData';
+import {
+  runComparativeDispatchBenchmark,
+  runRoutingStressBenchmark
+} from '../utils/benchmarkEngine';
 
 export default function AiLabPage({
   villages,
-  surgeMultiplier,
-  onUpdateWeights,
-  onResetWeights
+  boats = INITIAL_BOATS,
+  shelters = INITIAL_SHELTERS,
+  channels = INITIAL_RIVER_CHANNELS,
+  nodesMap: passedNodesMap = null,
+  surgeMultiplier = 1.0,
+  rerouteMetrics = null
 }) {
+  // Build safe nodesMap if omitted
+  const effectiveNodesMap = useMemo(() => {
+    if (passedNodesMap && Object.keys(passedNodesMap).length > 0) return passedNodesMap;
+    const map = { [BASE_STATION.id]: BASE_STATION };
+    shelters.forEach(s => { map[s.id] = s; });
+    villages.forEach(v => { map[v.id] = v; });
+    return map;
+  }, [passedNodesMap, shelters, villages]);
+
+  // Simulation Benchmark Controls & Real Measured States
+  const [expandShelters, setExpandShelters] = useState(false);
+  const [stressResult, setStressResult] = useState(() =>
+    runRoutingStressBenchmark({
+      channels,
+      nodesMap: effectiveNodesMap,
+      boats,
+      villages,
+      shelters,
+      surgeMultiplier,
+      iterations: 100
+    })
+  );
+
+  const comparativeBenchmark = useMemo(() => {
+    return runComparativeDispatchBenchmark({
+      villages,
+      boats,
+      shelters,
+      channels,
+      nodesMap: effectiveNodesMap,
+      surgeMultiplier,
+      expandSheltersForFullEvac: expandShelters
+    });
+  }, [villages, boats, shelters, channels, effectiveNodesMap, surgeMultiplier, expandShelters]);
+
+  const handleRunStressTest = () => {
+    sounds.playSonar();
+    const res = runRoutingStressBenchmark({
+      channels,
+      nodesMap: effectiveNodesMap,
+      boats,
+      villages,
+      shelters,
+      surgeMultiplier,
+      iterations: 100
+    });
+    setStressResult(res);
+  };
+
   // Custom interactive weight weights (defaults: 0.35, 0.25, 0.25, 0.15)
   const [weights, setWeights] = useState({
     water: 0.35,
@@ -109,14 +166,24 @@ export default function AiLabPage({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <div className="px-3 py-1.5 rounded-xl bg-cyan-950/80 border border-cyan-700/60 text-right">
-            <div className="text-[10px] text-cyan-400 font-bold">REROUTE LATENCY</div>
-            <div className="text-base font-bold text-cyan-300">320 ms <span className="text-[10px] text-emerald-400 font-normal">(&lt;500ms target)</span></div>
+            <div className="text-[10px] text-cyan-400 font-bold">
+              CVRP REROUTE ({stressResult.dataset.nodes}N / {stressResult.dataset.channels}E)
+            </div>
+            <div className="text-base font-bold text-cyan-300">
+              {rerouteMetrics?.computeTimeMs ?? stressResult.avgFullRerouteMs} ms{' '}
+              <span className="text-[10px] text-emerald-400 font-normal">
+                (p95: {stressResult.p95FullRerouteMs}ms &lt;500ms)
+              </span>
+            </div>
           </div>
           <div className="px-3 py-1.5 rounded-xl bg-purple-950/80 border border-purple-700/60 text-right">
-            <div className="text-[10px] text-purple-400 font-bold">DIJKSTRA GRAPH SEARCH</div>
-            <div className="text-base font-bold text-purple-300">8.4 ms</div>
+            <div className="text-[10px] text-purple-400 font-bold">DIJKSTRA SHORTEST PATH</div>
+            <div className="text-base font-bold text-purple-300">
+              {rerouteMetrics?.dijkstraAvgMs ?? stressResult.avgDijkstraMs} ms{' '}
+              <span className="text-[10px] text-slate-400 font-normal">/query</span>
+            </div>
           </div>
         </div>
       </div>
@@ -343,37 +410,135 @@ export default function AiLabPage({
             </div>
           </div>
 
-          {/* Algorithmic Advantage Comparison Card */}
+          {/* Live Simulation Comparative Benchmark Card */}
           <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-3">
-            <div className="text-xs font-bold text-slate-200 uppercase flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-purple-400" />
-              <span>Algorithmic Advantage vs Baseline Heuristics</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-200 uppercase flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-purple-400" />
+                <span>Simulation Benchmark: CVRP vs Baseline Heuristics</span>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  onClick={() => {
+                    sounds.playClick();
+                    setExpandShelters(prev => !prev);
+                  }}
+                  className={`text-[10px] px-2.5 py-1 rounded border cursor-pointer transition ${
+                    expandShelters
+                      ? 'bg-emerald-950 text-emerald-300 border-emerald-700 font-bold'
+                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
+                  }`}
+                >
+                  {expandShelters ? 'Mode: Expanded Staging (73 Beds)' : 'Mode: Permanent Shelters (33 Beds)'}
+                </button>
+                <button
+                  onClick={handleRunStressTest}
+                  className="text-[10px] px-2.5 py-1 rounded bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-700 flex items-center gap-1 cursor-pointer"
+                >
+                  <Play className="w-3 h-3" /> Run 100x Reroute Benchmark
+                </button>
+              </div>
+            </div>
+
+            {/* Clear Simulation vs Real-World Disclosure Banner */}
+            <div className="p-2.5 bg-amber-950/30 border border-amber-800/50 rounded-lg text-[10px] text-amber-200/90 flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <strong>Simulation Evidence ({comparativeBenchmark.scenarioMode}):</strong> Executed live in{' '}
+                <span className="text-cyan-300">{stressResult.environment}</span> across{' '}
+                <span className="text-cyan-300">
+                  {comparativeBenchmark.graphSize.nodes} nodes, {comparativeBenchmark.graphSize.channels} channels,{' '}
+                  {comparativeBenchmark.graphSize.vessels} vessels
+                </span>{' '}
+                modeled on Feni-Sylhet flood parameters (surge x{surgeMultiplier.toFixed(1)}). Distinct from live field outcomes.
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-              <div className="p-3 bg-cyan-950/30 border border-cyan-800/60 rounded-xl space-y-1">
-                <div className="text-cyan-400 font-bold">FloodAction AI (CVRP)</div>
-                <div className="text-xl font-bold text-emerald-400">92.4%</div>
-                <p className="text-[10px] text-slate-400">
-                  Critical lives evacuated within the golden 3-hour survival window.
+              {/* 1. FloodAction CVRP */}
+              <div className="p-3 bg-cyan-950/30 border border-cyan-800/60 rounded-xl space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-cyan-400 font-bold">FloodAction AI (CVRP)</span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800">
+                    {comparativeBenchmark.results.cvrp.computeTimeMs} ms
+                  </span>
+                </div>
+                <div className="text-xl font-bold text-emerald-400">
+                  {comparativeBenchmark.results.cvrp.highRiskWindowPct}%
+                  <span className="text-[10px] font-normal text-slate-400 ml-1">high-risk timely</span>
+                </div>
+                <p className="text-[10px] text-slate-300 leading-relaxed">
+                  <strong>
+                    {comparativeBenchmark.results.cvrp.highRiskSavedInWindow}/{comparativeBenchmark.results.cvrp.totalHighRiskPop}
+                  </strong>{' '}
+                  high-risk citizens reached before critical surge window ({comparativeBenchmark.results.cvrp.totalEvacuated}/{comparativeBenchmark.results.cvrp.totalPop} total evac).
                 </p>
+                <div className="text-[9px] text-slate-400 pt-1 border-t border-cyan-900/40 flex justify-between">
+                  <span>Vuln: {comparativeBenchmark.results.cvrp.vulnerableSavedPct}%</span>
+                  <span>{comparativeBenchmark.results.cvrp.totalDistanceKm} km • {comparativeBenchmark.results.cvrp.maxOperationMin}m</span>
+                </div>
               </div>
 
-              <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-1">
-                <div className="text-slate-300 font-bold">Greedy Distance Only</div>
-                <div className="text-xl font-bold text-amber-400">61.2%</div>
-                <p className="text-[10px] text-slate-400">
-                  Ignores water rise rate; leaves high-risk upstream marooned nodes stranded.
+              {/* 2. Greedy Distance Only */}
+              <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-300 font-bold">Greedy Distance Only</span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                    {comparativeBenchmark.results.greedy.computeTimeMs} ms
+                  </span>
+                </div>
+                <div className="text-xl font-bold text-amber-400">
+                  {comparativeBenchmark.results.greedy.highRiskWindowPct}%
+                  <span className="text-[10px] font-normal text-slate-400 ml-1">high-risk timely</span>
+                </div>
+                <p className="text-[10px] text-slate-400 leading-relaxed">
+                  <strong>
+                    {comparativeBenchmark.results.greedy.highRiskSavedInWindow}/{comparativeBenchmark.results.greedy.totalHighRiskPop}
+                  </strong>{' '}
+                  high-risk saved; wastes early capacity on closest low-risk nodes ({comparativeBenchmark.results.greedy.totalEvacuated}/{comparativeBenchmark.results.greedy.totalPop} evac).
                 </p>
+                <div className="text-[9px] text-slate-500 pt-1 border-t border-slate-800 flex justify-between">
+                  <span>Vuln: {comparativeBenchmark.results.greedy.vulnerableSavedPct}%</span>
+                  <span>{comparativeBenchmark.results.greedy.totalDistanceKm} km • {comparativeBenchmark.results.greedy.maxOperationMin}m</span>
+                </div>
               </div>
 
-              <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-1">
-                <div className="text-slate-300 font-bold">First-Come First-Serve</div>
-                <div className="text-xl font-bold text-red-400">47.8%</div>
-                <p className="text-[10px] text-slate-400">
-                  Random rescue order without capacity optimization, causing shelter overflows.
+              {/* 3. First-Come First-Serve */}
+              <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-300 font-bold">First-Come First-Serve</span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                    {comparativeBenchmark.results.fcfs.computeTimeMs} ms
+                  </span>
+                </div>
+                <div className="text-xl font-bold text-red-400">
+                  {comparativeBenchmark.results.fcfs.highRiskWindowPct}%
+                  <span className="text-[10px] font-normal text-slate-400 ml-1">high-risk timely</span>
+                </div>
+                <p className="text-[10px] text-slate-400 leading-relaxed">
+                  <strong>
+                    {comparativeBenchmark.results.fcfs.highRiskSavedInWindow}/{comparativeBenchmark.results.fcfs.totalHighRiskPop}
+                  </strong>{' '}
+                  high-risk saved; arrival order + single-shelter bias delays urgent zones.
                 </p>
+                <div className="text-[9px] text-slate-500 pt-1 border-t border-slate-800 flex justify-between">
+                  <span>Vuln: {comparativeBenchmark.results.fcfs.vulnerableSavedPct}%</span>
+                  <span>{comparativeBenchmark.results.fcfs.totalDistanceKm} km • {comparativeBenchmark.results.fcfs.maxOperationMin}m</span>
+                </div>
               </div>
+            </div>
+
+            {/* Measured Sub-500ms Stress Profiler Summary */}
+            <div className="p-2.5 bg-slate-900/80 border border-slate-800 rounded-lg text-[10px] text-slate-300 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong className="text-cyan-400">Measured 100x Rerouting Profiler</strong> (Blocked{' '}
+                <code>{stressResult.dataset.blockedChannelTested}</code> on {stressResult.dataset.nodes} nodes,{' '}
+                {stressResult.dataset.channels} channels):
+              </span>
+              <span className="text-emerald-400 font-bold">
+                Avg Dijkstra: {stressResult.avgDijkstraMs}ms | Avg CVRP: {stressResult.avgFullRerouteMs}ms | p95:{' '}
+                {stressResult.p95FullRerouteMs}ms | Max: {stressResult.maxFullRerouteMs}ms (&lt;500ms budget)
+              </span>
             </div>
           </div>
         </div>

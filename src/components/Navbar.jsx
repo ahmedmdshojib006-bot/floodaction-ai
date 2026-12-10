@@ -45,7 +45,7 @@ export default function Navbar({
     { id: 'war-room', label: 'Tactical War Room', icon: Map, badge: `${totalTrapped} Trapped` },
     { id: 'ai-lab', label: 'AI Urgency Lab', icon: Cpu, badge: '0-100 Math' },
     { id: 'logistics', label: 'Fleet Logistics', icon: Ship, badge: 'Fleet/Beds' },
-    { id: 'audit', label: 'Manifest & Audit', icon: FileText, badge: 'ISO 22301' }
+    { id: 'audit', label: 'Manifest & Audit', icon: FileText, badge: 'ISO-Aligned' }
   ];
 
   return (

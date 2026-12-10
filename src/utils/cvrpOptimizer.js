@@ -1,8 +1,8 @@
 // Constrained Vehicle Routing Problem (CVRP) Dispatch Optimizer
 // Domain: ClimateSphere AI | Track: Climate Shield
 
-import { findShortestPath, findNearestAvailableShelter, calculateTravelTimeMinutes } from './routingEngine';
-import { rankVillagesByUrgency } from './urgencyEngine';
+import { findShortestPath, findNearestAvailableShelter, calculateTravelTimeMinutes } from './routingEngine.js';
+import { rankVillagesByUrgency } from './urgencyEngine.js';
 
 export function runConstrainedDispatchOptimization({
   villages,
@@ -12,6 +12,18 @@ export function runConstrainedDispatchOptimization({
   nodesMap,
   surgeMultiplier = 1.0
 }) {
+  const tStart = performance.now();
+  let totalDijkstraMs = 0;
+  let dijkstraCalls = 0;
+
+  const timedShortestPath = (fromId, toId) => {
+    const td0 = performance.now();
+    const res = findShortestPath(fromId, toId, channels, nodesMap);
+    totalDijkstraMs += (performance.now() - td0);
+    dijkstraCalls++;
+    return res;
+  };
+
   const logs = [];
   const addLog = (msg) => logs.push(`[CVRP-ENGINE] ${msg}`);
 
@@ -75,7 +87,7 @@ export function runConstrainedDispatchOptimization({
 
       // Check which available boat can reach this village
       for (const b of fleet) {
-        const route = findShortestPath(b.currentLocation, v.id, channels, nodesMap);
+        const route = timedShortestPath(b.currentLocation, v.id);
         if (route) {
           targetVillage = v;
           targetBoat = b;
@@ -100,6 +112,7 @@ export function runConstrainedDispatchOptimization({
     }
 
     // Find nearest shelter with available capacity
+    const tdShelter0 = performance.now();
     const shelterTarget = findNearestAvailableShelter(
       targetVillage.id,
       simShelters.map(s => ({ ...s, currentOccupancy: s.maxCap - s.availableCap })),
@@ -107,6 +120,8 @@ export function runConstrainedDispatchOptimization({
       nodesMap,
       1
     );
+    totalDijkstraMs += (performance.now() - tdShelter0);
+    dijkstraCalls += simShelters.length;
 
     if (!shelterTarget) {
       addLog(`CRITICAL: No available shelter found reachable from ${targetVillage.id}`);
@@ -189,12 +204,24 @@ export function runConstrainedDispatchOptimization({
   const totalFleetDistanceKm = parseFloat(fleet.reduce((sum, b) => sum + b.totalDistanceKm, 0).toFixed(1));
   const maxOperationTimeMin = Math.max(0, ...fleet.map(b => b.availableAtMinutes));
 
+  const computeTimeMs = parseFloat((performance.now() - tStart).toFixed(3));
+  const dijkstraAvgMs = dijkstraCalls > 0 ? parseFloat((totalDijkstraMs / dijkstraCalls).toFixed(4)) : 0;
+
   addLog(
-    `Optimization Complete: ${allMissions.length} mission legs scheduled. Total Evacuated: ${totalEvacuatedPlan} persons. Max Fleet Time: ${maxOperationTimeMin} mins.`
+    `Optimization Complete (${computeTimeMs}ms compute, ${dijkstraCalls} graph queries): ${allMissions.length} mission legs scheduled. Total Evacuated: ${totalEvacuatedPlan} persons. Max Fleet Time: ${maxOperationTimeMin} mins.`
   );
 
   return {
     missions: allMissions,
+    metrics: {
+      computeTimeMs,
+      totalDijkstraMs: parseFloat(totalDijkstraMs.toFixed(3)),
+      dijkstraAvgMs,
+      dijkstraCalls,
+      nodeCount: Object.keys(nodesMap).length,
+      channelCount: channels.length,
+      activeChannelCount: channels.filter(c => !c.isBlocked).length
+    },
     fleetSchedules: fleet.map(b => ({
       boatId: b.id,
       name: b.name,

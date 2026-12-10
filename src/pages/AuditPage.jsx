@@ -16,6 +16,7 @@ import { sounds } from '../utils/soundEffects';
 
 export default function AuditPage({
   optimizationResult,
+  rerouteMetrics = null,
   logs,
   villages,
   shelters,
@@ -37,7 +38,11 @@ export default function AuditPage({
       title: "FloodAction AI - Operational Order & Audit Manifest",
       congress: "AI Builder Congress 2026",
       generatedAt: new Date().toISOString(),
-      standards: ["ISO 22301 Business Continuity & Disaster Incident Management", "UN OCHA Guidelines"],
+      standardsAlignment: [
+        "ISO 22301-Aligned Operational Audit Trail (Architecture Alignment; Not Third-Party Certified)",
+        "UN OCHA Humanitarian Cluster Category Mapping (WASH, Shelter, Health, Logistics)"
+      ],
+      measuredReroutingPerformance: rerouteMetrics || optimizationResult?.metrics || null,
       summary,
       missions,
       villages: villages.map(v => ({ id: v.id, name: v.name, pop: v.pop, remaining: v.remainingPop, score: v.urgency?.score })),
@@ -101,33 +106,37 @@ export default function AuditPage({
         <div className="p-4 bg-slate-950 rounded-xl border border-emerald-900/40 space-y-2">
           <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>ISO 22301 Disaster Response</span>
+            <span>ISO 22301-Aligned Audit Trail</span>
           </div>
-          <div className="text-base font-bold text-white">Full Compliance</div>
+          <div className="text-base font-bold text-white">Traceable Continuity Log</div>
           <p className="text-[11px] text-slate-400">
-            Adheres to international emergency fleet dispatch protocols and audit trails.
+            Logs ISO-8601 dispatch sorties, manual overrides &amp; JSON records for accountability (workflow-aligned, not externally certified).
           </p>
         </div>
 
         <div className="p-4 bg-slate-950 rounded-xl border border-cyan-900/40 space-y-2">
           <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs uppercase">
             <CheckCircle className="w-4 h-4 text-cyan-400" />
-            <span>UN OCHA Data Standard</span>
+            <span>UN OCHA Cluster Mapping</span>
           </div>
-          <div className="text-base font-bold text-white">Delta Sector-07 Schema</div>
+          <div className="text-base font-bold text-white">Standardized Need Tags</div>
           <p className="text-[11px] text-slate-400">
-            Node schemas compatible with United Nations humanitarian response format.
+            Categorizes citizen SOS needs into humanitarian clusters (WASH/Water, Emergency Shelter &amp; Food, Health/Medical).
           </p>
         </div>
 
         <div className="p-4 bg-slate-950 rounded-xl border border-purple-900/40 space-y-2">
           <div className="flex items-center gap-2 text-purple-400 font-bold text-xs uppercase">
             <Clock className="w-4 h-4 text-purple-400" />
-            <span>Rerouting Latency Guarantee</span>
+            <span>Measured Rerouting Latency</span>
           </div>
-          <div className="text-base font-bold text-emerald-400">320ms Real-Time</div>
+          <div className="text-base font-bold text-emerald-400">
+            {rerouteMetrics?.computeTimeMs ?? optimizationResult?.metrics?.computeTimeMs ?? 0}ms Compute
+            {rerouteMetrics?.endToEndMs != null ? ` (${rerouteMetrics.endToEndMs}ms E2E)` : ''}
+          </div>
           <p className="text-[11px] text-slate-400">
-            Exceeds the 500ms critical tactical threshold for river hazard adaptations.
+            Live-timed across {rerouteMetrics?.nodeCount ?? optimizationResult?.metrics?.nodeCount ?? 8} nodes &amp;{' '}
+            {rerouteMetrics?.channelCount ?? optimizationResult?.metrics?.channelCount ?? 14} channels (&lt;500ms budget).
           </p>
         </div>
       </div>

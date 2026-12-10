@@ -1,23 +1,24 @@
-# 🌊 FloodAction AI — Climate Shield Disaster Management Platform
+# 🌊 FloodAction AI — AI-Powered Rescue Dispatch & Fleet Optimization System
 
-> **AI-Powered Constrained Resource Dispatch, Multilingual LLM SOS Parser, ML Flood Risk Early Warning Engine & Automated Telegram Bot**  
+> **AI-Powered Constrained Rescue Fleet Routing (CVRP), Multilingual Citizen SOS Parser, ML Flood Risk Early Warning & Automated Telegram Bot**  
 > *Developed for ClimateSphere AI "Climate Shield" Challenge & AI Builder Congress 2026*
 
 ---
 
-## 📌 Executive Summary
+## 📌 Executive Summary & Core Focus
 
-During catastrophic monsoon flash floods in Bangladesh (Feni, Sylhet, Noakhali, Comilla), ground communication and rescue coordination face three fatal bottlenecks:
-1. **Unstructured Cry for Help:** Trapped citizens send emergency messages in unstructured Bangla, Banglish, or English across social channels without GPS or coordinates.
-2. **Sub-optimal Rescue Dispatch:** Rescue boats are dispatched via intuition (Greedy Nearest First or First-Come-First-Serve), leaving high-urgency infant/elderly clusters stranded and causing shelter overfills.
-3. **Dynamic River Hazards:** Collapsing bridges and submerged levee channels strand boats mid-rescue with no real-time rerouting mechanism.
+**Core Scope:** FloodAction AI is primarily an **AI-Powered Tactical Rescue Dispatch & Fleet Optimization System**, paired with an edge-resilient citizen SOS intake layer for catastrophic flash floods in Bangladesh (Feni, Sylhet, Noakhali, Comilla).
 
-**FloodAction AI** is an end-to-end, edge-resilient disaster response platform that solves these problems with:
-- **Multilingual LLM/NLP SOS Parser** (Gemini API + NLP Heuristic Engine) with phonetic aliases for upazilas/unions.
-- **Machine Learning Flood Risk Prediction** (Random Forest hydrological model for upstream rainfall, river water levels, and inundation forecasting).
-- **Capacitated Vehicle Routing Problem (CVRP) AI Engine** with sub-500ms dynamic rerouting upon bridge/waterway collapse.
-- **Automated Citizen Telegram Bot** with instant AI parsing, live WebSocket broadcast, and automated confirmation cards.
-- **Tactical War Room, Explainable AI Urgency Lab, Logistics Control & ISO 22301 Audit Manifest**.
+During acute monsoon flash floods, rescue coordination faces three bottlenecks:
+1. **Unstructured Cry for Help:** Trapped citizens send emergency messages in unstructured Bangla, Banglish, or English across messaging apps without GPS coordinates.
+2. **Sub-optimal Rescue Dispatch:** Rescue boats are dispatched via intuition (Greedy Nearest-First or First-Come-First-Serve), leaving high-urgency infant/elderly clusters stranded and overloading shelters.
+3. **Dynamic River Hazards:** Collapsing bridges and submerged levee channels strand boats mid-rescue without fast route recalculation.
+
+**FloodAction AI** turns unformatted distress calls into constraint-safe evacuation sortie schedules:
+- **Capacitated Vehicle Routing Problem (CVRP) AI Engine** with measured sub-millisecond compute and `<500ms` end-to-end dynamic rerouting upon bridge/waterway collapse.
+- **Multilingual LLM/NLP SOS Parser** (Gemini API + deterministic phonetic alias engine) mapping GPS-less text onto Bangladesh Water Development Board (BWDB) coordinates.
+- **Machine Learning Flood Risk Prediction** (Random Forest hydrological model for upstream rainfall, river levels, and inundation horizon forecasting).
+- **Tactical War Room, Explainable AI Urgency Lab (Live Simulation Benchmarks) & ISO 22301-Aligned Audit Trail**.
 
 ---
 
@@ -65,9 +66,9 @@ Crisis & SOS Map    Tactical War Room     AI Urgency Lab       Fleet Logistics  
 - Real-time WebSocket feed that pushes newly parsed reports instantly to the triage queue.
 
 ### 2. 🗺️ Tactical War Room (`WarRoomPage.jsx`)
-- Topological River Delta Graph connecting Base Station, Shelters (S1, S2), and Villages (V1: Parshuram, V2: Companiganj, V3: Fulgazi, V4: Gowainghat, V5: Chhagalnaiya).
-- **CVRP Multi-Trip Dispatch Optimizer**: Computes mathematically optimal vessel allocation under constrained boat capacity, speed, fuel, and shelter headroom.
-- **Dynamic Rerouting Engine (<380ms)**: When a channel or bridge collapses (e.g. Fulgazi bridge), routes are instantly re-evaluated to avoid hazards.
+- Topological River Delta Graph (`8 nodes, 14 bidirectional river channels`) connecting Base Station, Shelters (`S1`, `S2`), and Villages (`V1` Parshuram, `V2` Companiganj, `V3` Fulgazi, `V4` Gowainghat, `V5` Chhagalnaiya).
+- **CVRP Multi-Trip Dispatch Optimizer**: Computes mathematically optimal vessel allocation under boat capacity, speed, and shelter headroom constraints using continuous vessel timelines.
+- **Dynamic Rerouting Engine (`<500ms` Budget)**: Live-timed via `performance.now()` (~`0.18ms` avg / `p95 <0.5ms` CVRP solve on V8 JS Engine; `<50ms` end-to-end UI update) whenever bridges collapse or channels block.
 - **Autonomous Fleet Simulation**: Real-time canvas playback of rescue vessels picking up civilians and delivering them to shelters.
 
 ### 3. 🧪 AI Urgency Lab & Explainer (`AiLabPage.jsx`)
@@ -75,15 +76,17 @@ Crisis & SOS Map    Tactical War Room     AI Urgency Lab       Fleet Logistics  
   $$\text{Urgency}(V_i) = w_1 \cdot \hat{W}_i + w_2 \cdot \hat{V}_i + w_3 \cdot \hat{F}_i + w_4 \cdot \hat{M}_i$$
   *(Where $W$ = Water rise rate, $V$ = Vulnerable population %, $F$ = Food depletion, $M$ = Medical emergency).*
 - **Sensitivity Sandbox**: Live interactive sliders to adjust weights in real-time with automatic re-normalization and feature contribution stacks.
-- **Algorithmic Advantage Benchmark**: Proves 92.4% survival rate within the golden 3-hour window vs 61.2% greedy distance and 47.8% FCFS.
+- **Live Simulation-Based Comparative Benchmark**: Runs `FloodAction CVRP`, `Greedy Distance-Only`, and `First-Come First-Serve (FCFS)` side-by-side live in the browser (`src/utils/benchmarkEngine.js`) — clearly separated from live field telemetry:
+  - *Permanent Shelter Constraint (33 available beds out of 73 marooned)*: CVRP rescues **100.0% (`33/33`)** of high-risk civilians before critical surge windows (`89 min`, `68.2 km`), vs Greedy **54.5% (`18/33`)** and FCFS **0.0% (`0/33`, `140 min`, `114.4 km`)**.
+  - *Expanded Staging Capacity (73 total beds)*: CVRP reaches **100.0% (`73/73`)** within node critical surge windows vs Greedy **69.9% (`51/73`)** and FCFS **54.8% (`40/73`)**.
 
 ### 4. ⚓ Fleet & Safe Haven Logistics (`LogisticsPage.jsx`)
-- Vessel telemetry (`Padma-01`, `Meghna-02`): Evacuation capacity, cruising speed, hull integrity, and marine fuel reserve with interactive refueling.
+- Vessel telemetry (`Boat 1` & `Boat 2`): Evacuation capacity (`10` and `6` pax), cruising speed (`25` and `35 km/h`), hull integrity, and marine fuel reserve controls.
 - Safe Haven Shelter saturation control (`Feni Pilot High School`, `Sylhet Govt. College`): Elevation, bed saturation %, food supply days, and on-demand relief tent deployment (+10 beds).
 
 ### 5. 📜 Manifest & Audit Reports (`AuditPage.jsx`)
-- Official mission sortie logs adhering to **ISO 22301 Disaster Response** and **UN OCHA Data Standards**.
-- One-click **Export Complete Audit (JSON)** and **Print Operational Order** for district administrations and humanitarian agencies.
+- **ISO 22301-Aligned Operational Audit Trail & UN OCHA Cluster Mapping**: Generates immutable ISO-8601 dispatch logs, manual override records, and humanitarian need categories (`WASH`, `Shelter/Food`, `Health/Medical`). *(Workflow-aligned for governance auditability; not externally third-party certified.)*
+- Live-measured rerouting telemetry display (`performance.now()`) and one-click **Export Complete Audit (JSON)** and **Print Order**.
 
 ---
 
@@ -166,7 +169,13 @@ npm run dev
 3. **Hazard Dynamic Rerouting Test:** Send:
    > *"fulgachi bridge ti venge geche, bachte chai"*
    - Observe Fulgazi channel (`V3-S1`) turning red on the Tactical War Map.
-   - Observe CVRP engine automatically rerouting vessels via bypass channels in under 380ms.
+   - Observe CVRP engine automatically rerouting vessels via bypass channels with measured compute & end-to-end latency logged (`<500ms` budget).
+4. **Reproducible Parser & Routing Verification Suites:**
+   ```bash
+   # Verify Bangla/Banglish/English SOS extraction accuracy (15 GPS-less messages)
+   python backend/evaluate_parser.py
+   ```
+   - Measures 100% location/district/headcount/needs precision on the 15-message evaluation set at `<0.1 ms/msg` local fallback speed.
 
 ---
 
