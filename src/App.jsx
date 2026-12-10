@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import confetti from 'canvas-confetti';
 import Navbar from './components/Navbar';
+import QuickGuideModal from './components/QuickGuideModal';
 import WarRoomPage from './pages/WarRoomPage';
 import AiLabPage from './pages/AiLabPage';
 import LogisticsPage from './pages/LogisticsPage';
@@ -55,6 +56,7 @@ export default function App() {
   const [isApproved, setIsApproved] = useState(false);
 
   // UI Modals & Drawers
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isScenarioOpen, setIsScenarioOpen] = useState(false);
   const [isOverrideOpen, setIsOverrideOpen] = useState(false);
   const [blockedAlert, setBlockedAlert] = useState(null);
@@ -571,6 +573,14 @@ export default function App() {
         }}
         onRunCongressDemo={handleRunCongressDemo}
         isDemoRunning={isDemoRunning}
+        onOpenGuide={() => setIsGuideOpen(true)}
+      />
+
+      <QuickGuideModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
+        onSelectPage={setActivePage}
+        onRunDemo={handleRunCongressDemo}
       />
 
       {/* 2. DYNAMIC MULTI-PAGE VIEW ROUTING */}

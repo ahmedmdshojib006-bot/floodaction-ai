@@ -150,7 +150,7 @@ export default function AiLabPage({
   }).sort((a, b) => b.customScore - a.customScore);
 
   return (
-    <div className="flex-1 p-4 lg:p-6 overflow-y-auto space-y-6 font-mono text-slate-200 select-none">
+    <div className="flex-1 p-4 lg:p-6 overflow-y-auto space-y-6 font-sans text-slate-200 select-none">
       {/* Title & AI Architecture Overview */}
       <div className="p-4 bg-gradient-to-r from-slate-950 via-slate-900 to-cyan-950/40 rounded-2xl border border-cyan-500/30 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

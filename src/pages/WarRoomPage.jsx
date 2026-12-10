@@ -92,8 +92,8 @@ export default function WarRoomPage({
           />
         </div>
 
-        {/* Right Panel (40%): Tab Navigation (Queue, Missions, Event Logs) */}
-        <div className="lg:col-span-5 xl:col-span-5 flex flex-col bg-slate-950/90 rounded-xl border border-slate-800 p-2.5 overflow-hidden shadow-2xl h-full min-h-0">
+        {/* Right Panel (40%): Tab Navigation (Priority, Boat Routes, Activity Log) */}
+        <div className="lg:col-span-5 xl:col-span-5 flex flex-col bg-slate-950/95 rounded-2xl border border-slate-800 p-3 overflow-hidden shadow-xl h-full min-h-0 font-sans">
           {/* Tabs bar */}
           <div className="flex items-center gap-1.5 border-b border-slate-800 pb-2 mb-2 select-none shrink-0">
             <button
@@ -101,14 +101,14 @@ export default function WarRoomPage({
                 sounds.playClick();
                 setActiveTab('queue');
               }}
-              className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-mono font-bold tracking-wide transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 activeTab === 'queue'
-                  ? 'bg-cyan-950 text-cyan-300 border border-cyan-700/60 shadow-sm'
+                  ? 'bg-cyan-950 text-cyan-200 border border-cyan-700/60 shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
               }`}
             >
-              <span>1. Queue</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300">
+              <span>1. Priority</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300">
                 {villages.filter(v => v.remainingPop > 0).length}
               </span>
             </button>
@@ -118,15 +118,15 @@ export default function WarRoomPage({
                 sounds.playClick();
                 setActiveTab('schedule');
               }}
-              className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-mono font-bold tracking-wide transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 activeTab === 'schedule'
-                  ? 'bg-cyan-950 text-cyan-300 border border-cyan-700/60 shadow-sm'
+                  ? 'bg-cyan-950 text-cyan-200 border border-cyan-700/60 shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
               }`}
             >
-              <span>2. Missions</span>
+              <span>2. Boat Routes</span>
               {optimizationResult?.missions && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-cyan-400">
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-slate-800 text-cyan-400">
                   {optimizationResult.missions.length}
                 </span>
               )}
@@ -137,13 +137,13 @@ export default function WarRoomPage({
                 sounds.playClick();
                 setActiveTab('logs');
               }}
-              className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-mono font-bold tracking-wide transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 activeTab === 'logs'
-                  ? 'bg-cyan-950 text-cyan-300 border border-cyan-700/60 shadow-sm'
+                  ? 'bg-cyan-950 text-cyan-200 border border-cyan-700/60 shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
               }`}
             >
-              <span>3. Logs</span>
+              <span>3. Activity</span>
               <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
             </button>
           </div>

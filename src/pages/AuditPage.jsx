@@ -69,7 +69,7 @@ export default function AuditPage({
   };
 
   return (
-    <div className="flex-1 p-4 lg:p-6 overflow-y-auto space-y-6 font-mono text-slate-200 select-none">
+    <div className="flex-1 p-4 lg:p-6 overflow-y-auto space-y-6 font-sans text-slate-200 select-none">
       {/* Header */}
       <div className="p-4 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950/40 rounded-2xl border border-slate-800 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

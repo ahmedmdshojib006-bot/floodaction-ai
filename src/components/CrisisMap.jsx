@@ -62,6 +62,7 @@ export default function CrisisMap({
   const [severityFilter, setSeverityFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [showFloodZones, setShowFloodZones] = useState(true);
+  const [showLegend, setShowLegend] = useState(false);
   const [mapBaseLayer, setMapBaseLayer] = useState('satellite'); // 'satellite' | 'streets'
 
   // Bangladesh Flood Sector Center (Feni / Comilla / Noakhali centroid)
@@ -82,11 +83,11 @@ export default function CrisisMap({
   }, [sosReports, districtFilter, statusFilter, severityFilter]);
 
   return (
-    <div className="relative w-full h-full bg-[#070b14] rounded-2xl border border-slate-800 overflow-hidden flex flex-col shadow-2xl select-none">
+    <div className="relative w-full h-full bg-[#070b14] rounded-2xl border border-slate-800 overflow-hidden flex flex-col shadow-xl select-none font-sans">
       {/* Top Filter and Telemetry Strip */}
-      <div className="absolute top-3 left-3 z-[1000] flex flex-wrap items-center gap-2 max-w-[calc(100%-120px)]">
+      <div className="absolute top-3 left-3 z-[1000] flex flex-wrap items-center gap-1.5 max-w-[calc(100%-90px)]">
         {/* District Filter */}
-        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-2.5 py-1.5 flex items-center gap-2 shadow-xl">
+        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-2.5 py-1 flex items-center gap-1.5 shadow-lg">
           <MapPin className="w-3.5 h-3.5 text-cyan-400" />
           <select
             value={districtFilter}
@@ -94,61 +95,61 @@ export default function CrisisMap({
               sounds.playClick();
               setDistrictFilter(e.target.value);
             }}
-            className="bg-transparent text-xs font-mono text-slate-200 outline-none cursor-pointer"
+            className="bg-transparent text-xs text-slate-200 outline-none cursor-pointer"
           >
-            <option value="ALL" className="bg-slate-900 text-slate-200">All Flood Districts</option>
-            <option value="Feni" className="bg-slate-900 text-slate-200">Feni Basin</option>
-            <option value="Noakhali" className="bg-slate-900 text-slate-200">Noakhali Delta</option>
-            <option value="Comilla" className="bg-slate-900 text-slate-200">Comilla Gomti</option>
-            <option value="Sylhet" className="bg-slate-900 text-slate-200">Sylhet Lowlands</option>
+            <option value="ALL" className="bg-slate-900 text-slate-200">All Areas</option>
+            <option value="Feni" className="bg-slate-900 text-slate-200">Feni</option>
+            <option value="Noakhali" className="bg-slate-900 text-slate-200">Noakhali</option>
+            <option value="Comilla" className="bg-slate-900 text-slate-200">Comilla</option>
+            <option value="Sylhet" className="bg-slate-900 text-slate-200">Sylhet</option>
           </select>
         </div>
 
         {/* Status Filter */}
-        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-2.5 py-1.5 flex items-center gap-2 shadow-xl">
-          <Filter className="w-3.5 h-3.5 text-amber-400" />
+        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-2.5 py-1 flex items-center gap-1.5 shadow-lg">
+          <Filter className="w-3 h-3 text-amber-400" />
           <select
             value={statusFilter}
             onChange={(e) => {
               sounds.playClick();
               setStatusFilter(e.target.value);
             }}
-            className="bg-transparent text-xs font-mono text-slate-200 outline-none cursor-pointer"
+            className="bg-transparent text-xs text-slate-200 outline-none cursor-pointer"
           >
-            <option value="ALL" className="bg-slate-900 text-slate-200">Status: All</option>
-            <option value="PENDING" className="bg-slate-900 text-red-300">Pending Rescue</option>
-            <option value="DISPATCHED" className="bg-slate-900 text-cyan-300">Dispatched</option>
-            <option value="RESOLVED" className="bg-slate-900 text-emerald-300">Resolved</option>
+            <option value="ALL" className="bg-slate-900 text-slate-200">All Status</option>
+            <option value="PENDING" className="bg-slate-900 text-red-300">Needs Rescue</option>
+            <option value="DISPATCHED" className="bg-slate-900 text-cyan-300">Boat Sent</option>
+            <option value="RESOLVED" className="bg-slate-900 text-emerald-300">Safe</option>
           </select>
         </div>
 
         {/* Severity Filter */}
-        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-2.5 py-1.5 flex items-center gap-2 shadow-xl">
-          <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
+        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-2.5 py-1 flex items-center gap-1.5 shadow-lg">
+          <AlertTriangle className="w-3 h-3 text-red-400" />
           <select
             value={severityFilter}
             onChange={(e) => {
               sounds.playClick();
               setSeverityFilter(e.target.value);
             }}
-            className="bg-transparent text-xs font-mono text-slate-200 outline-none cursor-pointer"
+            className="bg-transparent text-xs text-slate-200 outline-none cursor-pointer"
           >
-            <option value="ALL" className="bg-slate-900 text-slate-200">Severity: All</option>
-            <option value="CRITICAL" className="bg-slate-900 text-red-400">Sev 5: Critical</option>
-            <option value="HIGH" className="bg-slate-900 text-orange-400">Sev 4: High</option>
-            <option value="MEDIUM" className="bg-slate-900 text-yellow-400">Sev 3: Medium</option>
-            <option value="LOW" className="bg-slate-900 text-blue-400">Sev 1-2: Low</option>
+            <option value="ALL" className="bg-slate-900 text-slate-200">All Urgency</option>
+            <option value="CRITICAL" className="bg-slate-900 text-red-400">Critical (5)</option>
+            <option value="HIGH" className="bg-slate-900 text-orange-400">High (4)</option>
+            <option value="MEDIUM" className="bg-slate-900 text-yellow-400">Medium (3)</option>
+            <option value="LOW" className="bg-slate-900 text-blue-400">Low (1-2)</option>
           </select>
         </div>
 
-        {/* Map Base Layer Switcher (100% Free, No Watermark) */}
-        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shadow-xl text-xs">
+        {/* Map Base Layer Switcher */}
+        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl p-1 flex items-center gap-1 shadow-lg text-xs">
           <button
             onClick={() => {
               sounds.playClick();
               setMapBaseLayer('satellite');
             }}
-            className={`px-2 py-0.5 rounded-lg font-bold transition cursor-pointer ${
+            className={`px-2 py-0.5 rounded-lg font-medium transition cursor-pointer ${
               mapBaseLayer === 'satellite'
                 ? 'bg-cyan-950 text-cyan-300 border border-cyan-700'
                 : 'text-slate-400 hover:text-white'
@@ -161,13 +162,13 @@ export default function CrisisMap({
               sounds.playClick();
               setMapBaseLayer('streets');
             }}
-            className={`px-2 py-0.5 rounded-lg font-bold transition cursor-pointer ${
+            className={`px-2 py-0.5 rounded-lg font-medium transition cursor-pointer ${
               mapBaseLayer === 'streets'
                 ? 'bg-cyan-950 text-cyan-300 border border-cyan-700'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            Streets (OSM)
+            Map
           </button>
         </div>
 
@@ -177,43 +178,55 @@ export default function CrisisMap({
             sounds.playClick();
             setShowFloodZones(!showFloodZones);
           }}
-          className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 border transition cursor-pointer shadow-xl ${
+          className={`px-2.5 py-1 rounded-xl text-xs font-medium flex items-center gap-1.5 border transition cursor-pointer shadow-lg ${
             showFloodZones
-              ? 'bg-cyan-950/90 text-cyan-300 border-cyan-500/80'
+              ? 'bg-cyan-950/90 text-cyan-300 border-cyan-500/70'
               : 'bg-slate-900/90 text-slate-400 border-slate-700'
           }`}
-          title="Toggle ML Hydrological Flood Risk Inundation Polygons"
+          title="Show or hide predicted flood risk zones"
         >
           <Layers className="w-3.5 h-3.5" />
-          <span>ML Flood Zones: {showFloodZones ? 'ON' : 'OFF'}</span>
+          <span>Flood Zones</span>
         </button>
       </div>
 
-      {/* Floating Legend */}
-      <div className="absolute bottom-4 right-4 z-[1000] bg-slate-950/95 backdrop-blur-md border border-slate-800 rounded-xl p-3 text-xs font-mono space-y-1.5 shadow-2xl hidden sm:block text-slate-300">
-        <div className="font-bold text-[11px] text-cyan-400 uppercase tracking-wider pb-1 border-b border-slate-800 flex items-center gap-1.5">
-          <Compass className="w-3.5 h-3.5" /> Crisis Severity Legend
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-red-500 border border-red-300" />
-          <span>Sev 5: Life-Threatening / Critical</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-orange-500 border border-orange-300" />
-          <span>Sev 4: Submerged / High Priority</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-yellow-500 border border-yellow-300" />
-          <span>Sev 3: Standard Trapped / Medium</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-blue-500 border border-blue-300" />
-          <span>Sev 1-2: Low Risk Support</span>
-        </div>
-        <div className="pt-1.5 border-t border-slate-800 flex items-center gap-2 text-[10px] text-slate-400">
-          <span className="w-3 h-3 rounded-full border border-red-500 bg-red-950/60 inline-block" />
-          <span>ML Inundation Risk Zone</span>
-        </div>
+      {/* Compact Floating Color Legend */}
+      <div className="absolute bottom-4 left-3 z-[1000] flex flex-col items-start gap-1.5">
+        {showLegend && (
+          <div className="bg-slate-950/95 backdrop-blur-md border border-slate-800 rounded-xl p-3 text-xs space-y-1.5 shadow-2xl text-slate-300">
+            <div className="font-semibold text-[11px] text-cyan-400 uppercase pb-1 border-b border-slate-800 flex items-center gap-1.5">
+              <Compass className="w-3.5 h-3.5" /> Pin Colors
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-red-500 border border-red-300" />
+              <span>Level 5: Critical Danger</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-orange-500 border border-orange-300" />
+              <span>Level 4: High Urgency</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-yellow-500 border border-yellow-300" />
+              <span>Level 3: Medium Priority</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full bg-blue-500 border border-blue-300" />
+              <span>Level 1-2: Low Risk</span>
+            </div>
+          </div>
+        )}
+        <button
+          onClick={() => setShowLegend((v) => !v)}
+          className="bg-slate-950/90 hover:bg-slate-900 backdrop-blur-md border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-slate-200 flex items-center gap-2 shadow-xl cursor-pointer"
+        >
+          <span className="flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" />
+            <span className="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block" />
+            <span className="w-2.5 h-2.5 rounded-full bg-yellow-500 inline-block" />
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block" />
+          </span>
+          <span>{showLegend ? 'Hide Key' : 'Map Key'}</span>
+        </button>
       </div>
 
       {/* Leaflet Map Canvas */}
