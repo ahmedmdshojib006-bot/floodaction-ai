@@ -61,9 +61,15 @@ export default function CrisisTriagePage({
               <span className={`text-[10px] px-2 py-0.2 rounded-full font-bold border ${
                 connectionStatus === 'connected'
                   ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                  : connectionStatus === 'edge-offline'
+                  ? 'bg-cyan-950 text-cyan-300 border-cyan-700'
                   : 'bg-amber-950 text-amber-300 border-amber-700 animate-pulse'
               }`}>
-                WS: {connectionStatus.toUpperCase()}
+                {connectionStatus === 'connected'
+                  ? 'WS: LIVE CONNECTED'
+                  : connectionStatus === 'edge-offline'
+                  ? 'EDGE OFFLINE MODE'
+                  : `WS: ${connectionStatus.toUpperCase()}`}
               </span>
             </div>
           </div>

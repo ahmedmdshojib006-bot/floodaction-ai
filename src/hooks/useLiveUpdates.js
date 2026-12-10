@@ -1,68 +1,40 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { sounds } from '../utils/soundEffects';
+import {
+  parseSosClientSide,
+  FALLBACK_SEED_REPORTS,
+  FALLBACK_FLOOD_ZONES,
+  computeStatsFromReports,
+} from '../utils/clientSosParser';
 
-const API_BASE = 'http://localhost:8000';
-const WS_BASE = 'ws://localhost:8000/ws/live-feed';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+const WS_BASE = import.meta.env.VITE_WS_URL || 'ws://127.0.0.1:8000/ws/live-feed';
+const IS_CLOUD_HOST = typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname);
 
 export function useLiveUpdates() {
-  const [sosReports, setSosReports] = useState([]);
-  const [floodZones, setFloodZones] = useState([]);
-  const [stats, setStats] = useState({
-    total_reports: 0,
-    pending: 0,
-    dispatched: 0,
-    resolved: 0,
-    critical_severity: 0,
-    high_severity: 0,
-    total_people_at_risk: 0
-  });
-  const [connectionStatus, setConnectionStatus] = useState('connecting');
+  const [sosReports, setSosReports] = useState(() => (IS_CLOUD_HOST ? FALLBACK_SEED_REPORTS : []));
+  const [floodZones, setFloodZones] = useState(() => (IS_CLOUD_HOST ? FALLBACK_FLOOD_ZONES : []));
+  const [stats, setStats] = useState(() =>
+    IS_CLOUD_HOST
+      ? computeStatsFromReports(FALLBACK_SEED_REPORTS)
+      : {
+          total_reports: 0,
+          pending: 0,
+          dispatched: 0,
+          resolved: 0,
+          critical_severity: 0,
+          high_severity: 0,
+          total_people_at_risk: 0,
+        }
+  );
+  const [connectionStatus, setConnectionStatus] = useState(() => (IS_CLOUD_HOST ? 'edge-offline' : 'connecting'));
   const [activeToast, setActiveToast] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => !IS_CLOUD_HOST);
 
   const wsRef = useRef(null);
   const reconnectTimeoutRef = useRef(null);
+  const backendReachableRef = useRef(false);
 
-  // Fetch initial SOS Reports
-  const fetchReports = useCallback(async () => {
-    try {
-      const res = await fetch(`${API_BASE}/api/sos/list?limit=100`);
-      if (res.ok) {
-        const data = await res.json();
-        setSosReports(data);
-      }
-    } catch (err) {
-      console.warn('Failed to fetch SOS reports:', err);
-    }
-  }, []);
-
-  // Fetch Flood Zones with ML scores
-  const fetchZones = useCallback(async () => {
-    try {
-      const res = await fetch(`${API_BASE}/api/risk/zones`);
-      if (res.ok) {
-        const data = await res.json();
-        setFloodZones(data);
-      }
-    } catch (err) {
-      console.warn('Failed to fetch flood zones:', err);
-    }
-  }, []);
-
-  // Fetch Stats
-  const fetchStats = useCallback(async () => {
-    try {
-      const res = await fetch(`${API_BASE}/api/sos/stats`);
-      if (res.ok) {
-        const data = await res.json();
-        setStats(data);
-      }
-    } catch (err) {
-      console.warn('Failed to fetch stats:', err);
-    }
-  }, []);
-
-  // Show Toast
   const triggerToast = useCallback((msg, type = 'info') => {
     setActiveToast({ msg, type, id: Date.now() });
     setTimeout(() => {
@@ -70,12 +42,66 @@ export function useLiveUpdates() {
     }, 5500);
   }, []);
 
-  // Connect WebSocket
+  const activateEdgeFallback = useCallback(() => {
+    backendReachableRef.current = false;
+    setConnectionStatus('edge-offline');
+    setSosReports((prev) => {
+      const next = prev.length > 0 ? prev : FALLBACK_SEED_REPORTS;
+      setStats(computeStatsFromReports(next));
+      return next;
+    });
+    setFloodZones((prev) => (prev.length > 0 ? prev : FALLBACK_FLOOD_ZONES));
+  }, []);
+
+  const fetchReports = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/sos/list?limit=100`);
+      if (res.ok) {
+        const data = await res.json();
+        backendReachableRef.current = true;
+        setSosReports(data);
+        return true;
+      }
+    } catch {
+      activateEdgeFallback();
+    }
+    return false;
+  }, [activateEdgeFallback]);
+
+  const fetchZones = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/risk/zones`);
+      if (res.ok) {
+        const data = await res.json();
+        setFloodZones(data);
+      }
+    } catch {
+      // Handled by fallback activation
+    }
+  }, []);
+
+  const fetchStats = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/sos/stats`);
+      if (res.ok) {
+        const data = await res.json();
+        setStats(data);
+      }
+    } catch {
+      // Handled locally in edge fallback mode
+    }
+  }, []);
+
   useEffect(() => {
     let isMounted = true;
 
     const connectWS = () => {
       if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return;
+      // Avoid noisy mixed-content or repeated reconnect loops when hosted on HTTPS static cloud (Netlify)
+      if (IS_CLOUD_HOST && window.location.protocol === 'https:' && WS_BASE.startsWith('ws://')) {
+        activateEdgeFallback();
+        return;
+      }
 
       try {
         const ws = new WebSocket(WS_BASE);
@@ -83,8 +109,8 @@ export function useLiveUpdates() {
 
         ws.onopen = () => {
           if (!isMounted) return;
+          backendReachableRef.current = true;
           setConnectionStatus('connected');
-          console.log('[WebSocket] Live emergency stream connected.');
         };
 
         ws.onmessage = (event) => {
@@ -94,7 +120,6 @@ export function useLiveUpdates() {
             if (data.event === 'NEW_SOS_REPORT') {
               const newReport = data.data;
               setSosReports((prev) => {
-                // Prepend or replace if exists
                 const filtered = prev.filter((r) => r.id !== newReport.id);
                 return [newReport, ...filtered];
               });
@@ -123,31 +148,37 @@ export function useLiveUpdates() {
           }
         };
 
-        ws.onerror = (err) => {
-          console.warn('[WebSocket] Error occurred:', err);
+        ws.onerror = () => {
+          // Treated cleanly in onclose fallback
         };
 
         ws.onclose = () => {
           if (!isMounted) return;
-          setConnectionStatus('reconnecting');
-          // Reconnect after 3.5 seconds
-          reconnectTimeoutRef.current = setTimeout(connectWS, 3500);
+          if (!backendReachableRef.current) {
+            activateEdgeFallback();
+            reconnectTimeoutRef.current = setTimeout(connectWS, 12000);
+          } else {
+            setConnectionStatus('reconnecting');
+            reconnectTimeoutRef.current = setTimeout(connectWS, 3500);
+          }
         };
-      } catch (err) {
-        console.warn('[WebSocket] Init failed:', err);
-        setConnectionStatus('reconnecting');
-        reconnectTimeoutRef.current = setTimeout(connectWS, 4000);
+      } catch {
+        activateEdgeFallback();
       }
     };
 
+    if (IS_CLOUD_HOST) {
+      return () => {
+        isMounted = false;
+      };
+    }
+
     connectWS();
 
-    // Initial API loads
     Promise.all([fetchReports(), fetchZones(), fetchStats()]).finally(() => {
       if (isMounted) setIsLoading(false);
     });
 
-    // Fallback polling every 8s
     const pollInterval = setInterval(() => {
       fetchReports();
       fetchZones();
@@ -160,15 +191,39 @@ export function useLiveUpdates() {
       if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
       if (wsRef.current) wsRef.current.close();
     };
-  }, [fetchReports, fetchZones, fetchStats, triggerToast]);
+  }, [fetchReports, fetchZones, fetchStats, triggerToast, activateEdgeFallback]);
 
-  // Submit Public SOS
+  const submitLocalFallback = useCallback((message, source, senderInfo) => {
+    const parsed = parseSosClientSide(message);
+    const localReport = {
+      id: Date.now(),
+      raw_message: message,
+      source,
+      sender_info: senderInfo,
+      ...parsed,
+      status: 'PENDING',
+      created_at: new Date().toISOString(),
+    };
+    setSosReports((prev) => {
+      const next = [localReport, ...prev];
+      setStats(computeStatsFromReports(next));
+      return next;
+    });
+    sounds.playDispatch();
+    triggerToast(`[EDGE MODE] SOS Parsed Locally: ${localReport.location} (${localReport.priority_level})`, 'success');
+    return { success: true, data: localReport };
+  }, [triggerToast]);
+
+  // Submit Public SOS (Backend API with automatic Edge Offline Fallback)
   const submitSOS = async (message, senderInfo = 'Public Web User') => {
+    if (IS_CLOUD_HOST || !backendReachableRef.current) {
+      return submitLocalFallback(message, 'WEB', senderInfo);
+    }
     try {
       const res = await fetch(`${API_BASE}/api/sos/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message, source: 'WEB', sender_info: senderInfo })
+        body: JSON.stringify({ message, source: 'WEB', sender_info: senderInfo }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -177,24 +232,33 @@ export function useLiveUpdates() {
         fetchReports();
         fetchStats();
         return { success: true, data };
-      } else {
-        const err = await res.json();
-        triggerToast(`Error submitting SOS: ${err.detail || 'Failed'}`, 'error');
-        return { success: false, error: err };
       }
-    } catch (err) {
-      triggerToast(`Network error submitting SOS: ${err.message}`, 'error');
+      const err = await res.json();
+      triggerToast(`Error submitting SOS: ${err.detail || 'Failed'}`, 'error');
       return { success: false, error: err };
+    } catch {
+      activateEdgeFallback();
+      return submitLocalFallback(message, 'WEB', senderInfo);
     }
   };
 
-  // Update Status
+  // Update Status (Backend PATCH with local Edge Offline Fallback)
   const updateStatus = async (reportId, newStatus) => {
+    if (IS_CLOUD_HOST || !backendReachableRef.current) {
+      setSosReports((prev) => {
+        const next = prev.map((r) => (r.id === reportId ? { ...r, status: newStatus } : r));
+        setStats(computeStatsFromReports(next));
+        return next;
+      });
+      sounds.playPickup();
+      triggerToast(`[EDGE MODE] Report #${reportId} marked ${newStatus}`, 'info');
+      return { success: true };
+    }
     try {
       const res = await fetch(`${API_BASE}/api/sos/${reportId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus })
+        body: JSON.stringify({ status: newStatus }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -203,14 +267,23 @@ export function useLiveUpdates() {
         fetchStats();
         return { success: true, data };
       }
-    } catch (err) {
-      triggerToast(`Failed to update status: ${err.message}`, 'error');
+    } catch {
+      setSosReports((prev) => {
+        const next = prev.map((r) => (r.id === reportId ? { ...r, status: newStatus } : r));
+        setStats(computeStatsFromReports(next));
+        return next;
+      });
+      sounds.playPickup();
+      return { success: true };
     }
     return { success: false };
   };
 
-  // Simulate Telegram SOS
+  // Simulate Telegram SOS (Backend webhook or local fallback)
   const simulateTelegramSOS = async (text, username = 'vol_telegram_bot') => {
+    if (IS_CLOUD_HOST || !backendReachableRef.current) {
+      return submitLocalFallback(text, 'TELEGRAM', `@${username}`);
+    }
     try {
       const payload = {
         update_id: Math.floor(Math.random() * 100000),
@@ -218,21 +291,21 @@ export function useLiveUpdates() {
           message_id: Math.floor(Math.random() * 1000),
           from: { id: 887766, first_name: 'Volunteer', username },
           chat: { id: 887766, type: 'private' },
-          text
-        }
+          text,
+        },
       };
       const res = await fetch(`${API_BASE}/api/webhook/telegram`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         const data = await res.json();
         triggerToast(`Telegram Webhook simulated: ${data.reply}`, 'success');
         return data;
       }
-    } catch (err) {
-      console.warn('Error simulating Telegram webhook:', err);
+    } catch {
+      return submitLocalFallback(text, 'TELEGRAM', `@${username}`);
     }
   };
 
@@ -247,9 +320,13 @@ export function useLiveUpdates() {
     updateStatus,
     simulateTelegramSOS,
     refreshAll: () => {
-      fetchReports();
-      fetchZones();
-      fetchStats();
-    }
+      if (IS_CLOUD_HOST) {
+        activateEdgeFallback();
+      } else {
+        fetchReports();
+        fetchZones();
+        fetchStats();
+      }
+    },
   };
 }

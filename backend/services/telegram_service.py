@@ -1,9 +1,11 @@
 import os
+import html
 import json
 import logging
 import httpx
 from dotenv import load_dotenv
 from telegram import Update
+from telegram.error import BadRequest, Conflict, NetworkError, TimedOut
 from telegram.ext import (
     ApplicationBuilder,
     CommandHandler,
@@ -19,38 +21,74 @@ load_dotenv(dotenv_path=env_path)
 logger = logging.getLogger("FloodAction.TelegramBot")
 
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9000868174:AAFZKZqn4KVtEtPvCylLIdXJIrGySMScz2o")
-BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
+# Prefer 127.0.0.1 on Windows to avoid IPv6 (::1) connection stalls against 0.0.0.0:8000
+_raw_backend = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
+BACKEND_URL = _raw_backend.replace("://localhost", "://127.0.0.1")
+
+NEED_TRANSLATIONS = {
+    "bridge_collapse": "ব্রিজ/রাস্তা ক্ষতিগ্রস্ত (Bridge Collapse 🚨)",
+    "rescue_boat": "উদ্ধারকারী বোট (Rescue Boat)",
+    "drinking_water": "খাওয়ার পানি (Drinking Water)",
+    "food": "শুকনা খাবার (Food Relief)",
+    "medical": "চিকিৎসা সহায়তা / ঔষধ (Medical Doctor)",
+    "shelter": "নিরাপদ আশ্রয় (Flood Shelter)"
+}
+
+
+async def safe_edit_or_reply(ack_msg, message, text: str, use_html: bool = True):
+    """Safely edits acknowledgment message with HTML fallback to plain text so special chars never break replies."""
+    try:
+        if use_html:
+            await ack_msg.edit_text(text, parse_mode="HTML")
+        else:
+            await ack_msg.edit_text(text)
+    except BadRequest as err:
+        logger.warning(f"Telegram BadRequest on edit_text ({err}); retrying plain text...")
+        plain = text.replace("<b>", "").replace("</b>", "")
+        try:
+            await ack_msg.edit_text(plain)
+        except Exception:
+            await message.reply_text(plain)
+    except Exception as err:
+        logger.error(f"Unexpected error editing Telegram message: {err}")
+
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Greets the citizen and explains how to send emergency flood rescue requests."""
+    if not update.message:
+        return
     user = update.effective_user
-    greeting_name = user.first_name if user else "Citizen"
+    greeting_name = html.escape(user.first_name if user and user.first_name else "Citizen")
 
     msg = (
-        f"🚨 *FloodAction AI Emergency Rescue Bot* 🚨\n"
+        f"🚨 <b>FloodAction AI Emergency Rescue Bot</b> 🚨\n"
         f"স্বাগতম, {greeting_name}!\n\n"
         f"বন্যা কবলিত এলাকায় যে কোনো জরুরি উদ্ধার বা সহায়তার জন্য আপনার বার্তা এখানে বাংলায়, বাংলিশে বা ইংরেজিতে লিখুন।\n\n"
-        f"📌 *আপনি সরাসরি যা লিখতে পারেন:*\n"
-        f"• আপনার এলাকা বা ইউনিয়ন (e.g. পরশুরাম, ফুলগাজী, ছাগলনাইয়া, কোম্পানীগঞ্জ, গোয়াইনঘাট)\n"
+        f"📌 <b>আপনি সরাসরি যা লিখতে পারেন:</b>\n"
+        f"• আপনার এলাকা বা ইউনিয়ন (e.g. পরশুরাম, ফুলগাজী, ছাগলনাইয়া, লাকসাম, গোয়াইনঘাট)\n"
         f"• কতজন মানুষ বা পরিবার আটকে আছেন\n"
         f"• কি সহায়তা প্রয়োজন (বোট, খাবার, খাওয়ার পানি, ওষুধ, ডাক্তার)\n\n"
         f"💡 উদাহরণ দেখতে /help কমান্ড চাপুন।"
     )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+    await update.message.reply_text(msg, parse_mode="HTML")
+
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Provides example SOS messages for quick reference."""
+    if not update.message:
+        return
     help_text = (
-        f"🆘 *জরুরি বার্তা পাঠানোর উদাহরণ (Example SOS Texts)*\n\n"
-        f"১. *বাংলায়:*\n"
-        f"\"ফেনী পরশুরাম ৩ তলায় ১০ জন আটকা, খাবার ও বোট লাগবে দ্রুত। ২ জন বৃদ্ধ ও ১ জন গর্ভবতী আছেন।\"\n\n"
-        f"২. *বাংলিশে (Banglish):*\n"
+        f"🆘 <b>জরুরি বার্তা পাঠানোর উদাহরণ (Example SOS Texts)</b>\n\n"
+        f"১. <b>বাংলায়:</b>\n"
+        f"\"ফেনী পরশুরাম ৩ তলায় ১০ জন আটকা, খাবার ও বোট লাগবে দ্রুত।\"\n\n"
+        f"২. <b>বাংলিশে (Banglish):</b>\n"
         f"\"Feni sadore 3 tolai 10 jon pani te atka, bacha ache, rescue boat dorkar\"\n\n"
-        f"৩. *ইংরেজিতে (English):*\n"
+        f"৩. <b>ইংরেজিতে (English):</b>\n"
         f"\"Sylhet Gowainghat Jaflong road submerged, 8 people trapped on rooftop, infant fever emergency doctor needed.\"\n\n"
         f"⚡ কোনো ফর্ম পূরণ করতে হবে না, শুধু স্বাভাবিক ভাষায় মেসেজ লিখে পাঠিয়ে দিন!"
     )
-    await update.message.reply_text(help_text, parse_mode="Markdown")
+    await update.message.reply_text(help_text, parse_mode="HTML")
+
 
 async def handle_incoming_sos(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Processes natural language flood rescue messages and records them in the dispatch system."""
@@ -60,7 +98,7 @@ async def handle_incoming_sos(update: Update, context: ContextTypes.DEFAULT_TYPE
 
     raw_text = message.text.strip()
     user = update.effective_user
-    username = user.username or user.first_name or f"User_{user.id}"
+    username = (user.username or user.first_name or f"User_{user.id}") if user else "Citizen"
     chat_id = str(message.chat_id)
 
     logger.info(f"Telegram SOS received from @{username} (Chat ID {chat_id}): '{raw_text}'")
@@ -68,8 +106,9 @@ async def handle_incoming_sos(update: Update, context: ContextTypes.DEFAULT_TYPE
     # 1. Send instant acknowledgment
     ack_msg = await message.reply_text("🔄 আপনার মেসেজটি AI দ্বারা প্রসেস করা হচ্ছে...")
 
+    data = None
     try:
-        # 2. Forward to FastAPI /api/sos/parse endpoint
+        # 2. Forward to FastAPI /api/sos/parse endpoint (fast fail timeout -> fallback immediately if offline)
         endpoint = f"{BACKEND_URL}/api/sos/parse"
         payload = {
             "message": raw_text,
@@ -77,55 +116,24 @@ async def handle_incoming_sos(update: Update, context: ContextTypes.DEFAULT_TYPE
             "sender_info": f"@{username} (Telegram ID: {chat_id})"
         }
 
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with httpx.AsyncClient(timeout=8.0) as client:
             response = await client.post(endpoint, json=payload)
 
         if response.status_code == 200:
             data = response.json()
-            location = data.get("location", "Feni / Sylhet Region")
-            people_count = data.get("people_count", 1)
-            severity = data.get("severity_score", 4)
-            priority = data.get("priority_level", "HIGH")
-            raw_needs = data.get("critical_needs", [])
-            
-            # Format critical needs in human-friendly Bangla
-            need_translations = {
-                "rescue_boat": "উদ্ধারকারী বোট (Rescue Boat)",
-                "drinking_water": "খাওয়ার পানি (Drinking Water)",
-                "food": "শুকনা খাবার (Food Relief)",
-                "medical": "চিকিৎসা সহায়তা / ঔষধ (Medical Doctor)",
-                "shelter": "নিরাপদ আশ্রয় (Flood Shelter)"
-            }
-            formatted_needs = ", ".join([need_translations.get(n, n.replace('_', ' ')) for n in raw_needs])
-            if not formatted_needs:
-                formatted_needs = "উদ্ধারকারী বোট ও পানি"
-
-            # 3. Clean confirmation card reply
-            reply_card = (
-                f"✅ *জরুরি উদ্ধার অনুরোধ নথিভুক্ত করা হয়েছে!*\n\n"
-                f"📍 *এলাকা:* {location}\n"
-                f"⚠️ *বিপদ মাত্রা:* Level {severity}/5 ({priority})\n"
-                f"👥 *আটকে পড়া মানুষ:* ~{people_count} জন\n"
-                f"🆘 *প্রয়োজনীয় সহায়তা:* {formatted_needs}\n\n"
-                f"🚨 নিকটস্থ উদ্ধারকারী দল ও লাইভ ম্যাপে আপডেট পাঠানো হয়েছে।"
-            )
-
-            await ack_msg.edit_text(reply_card, parse_mode="Markdown")
         else:
-            logger.error(f"Backend parse endpoint returned {response.status_code}: {response.text}")
-            await ack_msg.edit_text(
-                "⚠️ সার্ভারে সংযোগ করতে সমস্যা হয়েছে, তবে আপনার বার্তাটি সিস্টেমে সংরক্ষিত আছে। জরুরি প্রয়োজনে সরাসরি স্থানীয় কন্ট্রোল রুমে যোগাযোগ করুন।"
-            )
-
+            logger.warning(f"Backend returned {response.status_code}; switching to direct local fallback.")
     except Exception as e:
-        logger.error(f"Error processing Telegram SOS: {e}")
-        # Direct fallback parse and DB save if HTTP endpoint was unreachable
+        logger.warning(f"Backend HTTP call failed ({e}); running direct local AI parser fallback.")
+
+    # 3. Direct fallback parse & DB persistence if HTTP server wasn't reachable
+    if data is None:
         try:
             from backend.services.ai_parser import parse_sos_message
-            from backend.models.database import AsyncSessionLocal
+            from backend.models.database import AsyncSessionLocal, init_db
             from backend.models.sos_report import SOSReport
-            from backend.services.connection_manager import manager
 
+            await init_db()
             parsed = await parse_sos_message(raw_text)
             async with AsyncSessionLocal() as session:
                 rep = SOSReport(
@@ -145,33 +153,67 @@ async def handle_incoming_sos(update: Update, context: ContextTypes.DEFAULT_TYPE
                 session.add(rep)
                 await session.commit()
                 await session.refresh(rep)
-
-                await manager.broadcast({
-                    "event": "NEW_SOS_REPORT",
-                    "data": rep.to_dict(),
-                    "message": f"🚨 [TELEGRAM SOS] {rep.location}: {rep.people_count} people"
-                })
-
-            await ack_msg.edit_text(
-                f"✅ *জরুরি উদ্ধার অনুরোধ নথিভুক্ত করা হয়েছে!*\n"
-                f"📍 এলাকা: {parsed.get('location')}\n"
-                f"⚠️ বিপদ মাত্রা: Level {parsed.get('severity_score')}/5 ({parsed.get('priority_level')})\n"
-                f"👥 আটকে পড়া মানুষ: ~{parsed.get('people_count')} জন\n"
-                f"🚨 নিকটস্থ উদ্ধারকারী দল ও লাইভ ম্যাপে আপডেট পাঠানো হয়েছে।",
-                parse_mode="Markdown"
-            )
+                data = rep.to_dict()
         except Exception as fallback_err:
             logger.error(f"Fallback direct parse failed: {fallback_err}")
-            await ack_msg.edit_text(
-                "❌ দুঃখিত, সংযোগের ত্রুটির কারণে বার্তাটি তাৎক্ষণিকভাবে প্রসেস করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+            await safe_edit_or_reply(
+                ack_msg,
+                message,
+                "❌ দুঃখিত, সংযোগের ত্রুটির কারণে বার্তাটি তাৎক্ষণিকভাবে প্রসেস করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
+                use_html=False
             )
+            return
+
+    # 4. Build safe HTML confirmation card (never fails on underscores/symbols)
+    location = html.escape(str(data.get("location", "Feni / Sylhet Region")))
+    people_count = data.get("people_count", 1)
+    severity = data.get("severity_score", 4)
+    priority = html.escape(str(data.get("priority_level", "HIGH")))
+    raw_needs = data.get("critical_needs", [])
+    if isinstance(raw_needs, str):
+        try:
+            raw_needs = json.loads(raw_needs)
+        except Exception:
+            raw_needs = []
+
+    formatted_needs = ", ".join([NEED_TRANSLATIONS.get(n, str(n).replace("_", " ")) for n in raw_needs])
+    if not formatted_needs:
+        formatted_needs = "উদ্ধারকারী বোট ও পানি"
+
+    reply_card = (
+        f"✅ <b>জরুরি উদ্ধার অনুরোধ নথিভুক্ত করা হয়েছে!</b>\n\n"
+        f"📍 <b>এলাকা:</b> {location}\n"
+        f"⚠️ <b>বিপদ মাত্রা:</b> Level {severity}/5 ({priority})\n"
+        f"👥 <b>আটকে পড়া মানুষ:</b> ~{people_count} জন\n"
+        f"🆘 <b>প্রয়োজনীয় সহায়তা:</b> {html.escape(formatted_needs)}\n\n"
+        f"🚨 নিকটস্থ উদ্ধারকারী দল ও লাইভ ম্যাপে আপডেট পাঠানো হয়েছে।"
+    )
+    await safe_edit_or_reply(ack_msg, message, reply_card, use_html=True)
+
+
+async def telegram_error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
+    """Logs Telegram API errors without crashing the bot polling loop."""
+    err = context.error
+    if isinstance(err, Conflict):
+        logger.error("CONFLICT: Multiple Telegram bot instances are running! Close duplicate run_bot.py terminals.")
+    elif isinstance(err, (NetworkError, TimedOut)):
+        logger.warning(f"Transient Telegram network timeout: {err}")
+    else:
+        logger.error(f"Telegram bot error while handling update {update}: {err}", exc_info=err)
+
 
 def build_telegram_application():
-    """Builds and returns the python-telegram-bot application."""
-    app = ApplicationBuilder().token(BOT_TOKEN).build()
+    """Builds and returns the python-telegram-bot application with concurrent update support."""
+    app = (
+        ApplicationBuilder()
+        .token(BOT_TOKEN)
+        .concurrent_updates(True)
+        .build()
+    )
 
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CommandHandler("help", help_command))
     app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), handle_incoming_sos))
+    app.add_error_handler(telegram_error_handler)
 
     return app

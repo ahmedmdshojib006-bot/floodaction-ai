@@ -22,7 +22,7 @@ def main():
     app = build_telegram_application()
     logger.info("Bot application initialized successfully.")
     logger.info("Listening for citizen messages: /start, /help, and natural language SOS (Bangla/Banglish/English)...")
-    app.run_polling(drop_pending_updates=True)
+    app.run_polling(drop_pending_updates=False, allowed_updates=["message"])
 
 if __name__ == "__main__":
     main()

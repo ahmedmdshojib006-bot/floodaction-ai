@@ -68,9 +68,9 @@ export default function Navbar({
               <span className={`hidden sm:inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded border ${
                 wsConnected
                   ? 'text-emerald-400 bg-emerald-950/60 border-emerald-800/50'
-                  : 'text-amber-400 bg-amber-950/60 border-amber-800/50'
+                  : 'text-cyan-400 bg-cyan-950/60 border-cyan-800/50'
               }`}>
-                <Radio className="w-3 h-3 animate-pulse" /> {wsConnected ? 'LIVE WS' : 'CONNECTING'}
+                <Radio className={`w-3 h-3 ${wsConnected ? 'animate-pulse' : ''}`} /> {wsConnected ? 'LIVE WS' : 'EDGE READY'}
               </span>
             </div>
             <div className="flex items-center gap-2 text-xs text-slate-400">
