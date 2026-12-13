@@ -7,15 +7,22 @@ import {
   computeStatsFromReports,
 } from '../utils/clientSosParser';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
-const WS_BASE = import.meta.env.VITE_WS_URL || 'ws://127.0.0.1:8000/ws/live-feed';
-const IS_CLOUD_HOST = typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname);
+const RAW_API = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+const API_BASE = RAW_API;
+const WS_BASE =
+  import.meta.env.VITE_WS_URL ||
+  `${RAW_API.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:')}/ws/live-feed`;
+
+const IS_LOCAL_HOST =
+  typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+const HAS_REMOTE_API = Boolean(import.meta.env.VITE_API_URL);
+const AUTO_EDGE_ONLY = !IS_LOCAL_HOST && !HAS_REMOTE_API;
 
 export function useLiveUpdates() {
-  const [sosReports, setSosReports] = useState(() => (IS_CLOUD_HOST ? FALLBACK_SEED_REPORTS : []));
-  const [floodZones, setFloodZones] = useState(() => (IS_CLOUD_HOST ? FALLBACK_FLOOD_ZONES : []));
+  const [sosReports, setSosReports] = useState(() => (AUTO_EDGE_ONLY ? FALLBACK_SEED_REPORTS : []));
+  const [floodZones, setFloodZones] = useState(() => (AUTO_EDGE_ONLY ? FALLBACK_FLOOD_ZONES : []));
   const [stats, setStats] = useState(() =>
-    IS_CLOUD_HOST
+    AUTO_EDGE_ONLY
       ? computeStatsFromReports(FALLBACK_SEED_REPORTS)
       : {
           total_reports: 0,
@@ -27,9 +34,9 @@ export function useLiveUpdates() {
           total_people_at_risk: 0,
         }
   );
-  const [connectionStatus, setConnectionStatus] = useState(() => (IS_CLOUD_HOST ? 'edge-offline' : 'connecting'));
+  const [connectionStatus, setConnectionStatus] = useState(() => (AUTO_EDGE_ONLY ? 'edge-offline' : 'connecting'));
   const [activeToast, setActiveToast] = useState(null);
-  const [isLoading, setIsLoading] = useState(() => !IS_CLOUD_HOST);
+  const [isLoading, setIsLoading] = useState(() => !AUTO_EDGE_ONLY);
 
   const wsRef = useRef(null);
   const reconnectTimeoutRef = useRef(null);
@@ -60,6 +67,7 @@ export function useLiveUpdates() {
         const data = await res.json();
         backendReachableRef.current = true;
         setSosReports(data);
+        setConnectionStatus((prev) => (prev === 'edge-offline' ? 'connected' : prev));
         return true;
       }
     } catch {
@@ -97,9 +105,7 @@ export function useLiveUpdates() {
 
     const connectWS = () => {
       if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return;
-      // Avoid noisy mixed-content or repeated reconnect loops when hosted on HTTPS static cloud (Netlify)
-      if (IS_CLOUD_HOST && window.location.protocol === 'https:' && WS_BASE.startsWith('ws://')) {
-        activateEdgeFallback();
+      if (AUTO_EDGE_ONLY) {
         return;
       }
 
@@ -156,7 +162,7 @@ export function useLiveUpdates() {
           if (!isMounted) return;
           if (!backendReachableRef.current) {
             activateEdgeFallback();
-            reconnectTimeoutRef.current = setTimeout(connectWS, 12000);
+            reconnectTimeoutRef.current = setTimeout(connectWS, 8000);
           } else {
             setConnectionStatus('reconnecting');
             reconnectTimeoutRef.current = setTimeout(connectWS, 3500);
@@ -167,7 +173,7 @@ export function useLiveUpdates() {
       }
     };
 
-    if (IS_CLOUD_HOST) {
+    if (AUTO_EDGE_ONLY) {
       return () => {
         isMounted = false;
       };
@@ -183,7 +189,7 @@ export function useLiveUpdates() {
       fetchReports();
       fetchZones();
       fetchStats();
-    }, 8000);
+    }, 6000);
 
     return () => {
       isMounted = false;
@@ -216,7 +222,7 @@ export function useLiveUpdates() {
 
   // Submit Public SOS (Backend API with automatic Edge Offline Fallback)
   const submitSOS = async (message, senderInfo = 'Public Web User') => {
-    if (IS_CLOUD_HOST || !backendReachableRef.current) {
+    if (AUTO_EDGE_ONLY || !backendReachableRef.current) {
       return submitLocalFallback(message, 'WEB', senderInfo);
     }
     try {
@@ -244,7 +250,7 @@ export function useLiveUpdates() {
 
   // Update Status (Backend PATCH with local Edge Offline Fallback)
   const updateStatus = async (reportId, newStatus) => {
-    if (IS_CLOUD_HOST || !backendReachableRef.current) {
+    if (AUTO_EDGE_ONLY || !backendReachableRef.current) {
       setSosReports((prev) => {
         const next = prev.map((r) => (r.id === reportId ? { ...r, status: newStatus } : r));
         setStats(computeStatsFromReports(next));
@@ -281,7 +287,7 @@ export function useLiveUpdates() {
 
   // Simulate Telegram SOS (Backend webhook or local fallback)
   const simulateTelegramSOS = async (text, username = 'vol_telegram_bot') => {
-    if (IS_CLOUD_HOST || !backendReachableRef.current) {
+    if (AUTO_EDGE_ONLY || !backendReachableRef.current) {
       return submitLocalFallback(text, 'TELEGRAM', `@${username}`);
     }
     try {
@@ -320,7 +326,7 @@ export function useLiveUpdates() {
     updateStatus,
     simulateTelegramSOS,
     refreshAll: () => {
-      if (IS_CLOUD_HOST) {
+      if (AUTO_EDGE_ONLY) {
         activateEdgeFallback();
       } else {
         fetchReports();

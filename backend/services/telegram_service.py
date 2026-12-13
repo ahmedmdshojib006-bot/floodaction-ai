@@ -21,9 +21,12 @@ load_dotenv(dotenv_path=env_path)
 logger = logging.getLogger("FloodAction.TelegramBot")
 
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9000868174:AAFZKZqn4KVtEtPvCylLIdXJIrGySMScz2o")
-# Prefer 127.0.0.1 on Windows to avoid IPv6 (::1) connection stalls against 0.0.0.0:8000
-_raw_backend = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
+_runtime_port = os.getenv("PORT", "8000")
+_raw_backend = os.getenv("BACKEND_URL", f"http://127.0.0.1:{_runtime_port}")
 BACKEND_URL = _raw_backend.replace("://localhost", "://127.0.0.1")
+# When running on dynamic cloud ports (e.g. Render), avoid targeting hardcoded port 8000 if PORT differs
+if _runtime_port != "8000" and BACKEND_URL == "http://127.0.0.1:8000":
+    BACKEND_URL = f"http://127.0.0.1:{_runtime_port}"
 
 NEED_TRANSLATIONS = {
     "bridge_collapse": "ব্রিজ/রাস্তা ক্ষতিগ্রস্ত (Bridge Collapse 🚨)",
@@ -132,6 +135,7 @@ async def handle_incoming_sos(update: Update, context: ContextTypes.DEFAULT_TYPE
             from backend.services.ai_parser import parse_sos_message
             from backend.models.database import AsyncSessionLocal, init_db
             from backend.models.sos_report import SOSReport
+            from backend.services.connection_manager import manager
 
             await init_db()
             parsed = await parse_sos_message(raw_text)
@@ -154,6 +158,12 @@ async def handle_incoming_sos(update: Update, context: ContextTypes.DEFAULT_TYPE
                 await session.commit()
                 await session.refresh(rep)
                 data = rep.to_dict()
+
+            await manager.broadcast({
+                "event": "NEW_SOS_REPORT",
+                "data": data,
+                "message": f"🚨 [TELEGRAM SOS] {data.get('location')}: {data.get('people_count')} people ({data.get('priority_level')})"
+            })
         except Exception as fallback_err:
             logger.error(f"Fallback direct parse failed: {fallback_err}")
             await safe_edit_or_reply(

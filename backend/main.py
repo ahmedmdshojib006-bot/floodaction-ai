@@ -26,14 +26,18 @@ async def lifespan(app: FastAPI):
     logger.info("Backend engines initialized and ready.")
 
     bot_app = None
-    if os.getenv("RUN_TELEGRAM_IN_LIFESPAN", "false").lower() in ("true", "1", "yes"):
+    run_in_lifespan = (
+        os.getenv("RUN_TELEGRAM_IN_LIFESPAN", "false").lower() in ("true", "1", "yes")
+        or os.getenv("RENDER", "").lower() == "true"
+    )
+    if run_in_lifespan:
         try:
             from backend.services.telegram_service import build_telegram_application
             logger.info("Starting Telegram Bot asynchronously within FastAPI lifespan...")
             bot_app = build_telegram_application()
             await bot_app.initialize()
             await bot_app.start()
-            await bot_app.updater.start_polling(drop_pending_updates=True)
+            await bot_app.updater.start_polling(drop_pending_updates=False, allowed_updates=["message"])
             logger.info("Telegram Bot is running in lifespan background.")
         except Exception as e:
             logger.error(f"Failed to start Telegram Bot in lifespan: {e}")
