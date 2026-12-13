@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import CrisisMap from '../components/CrisisMap';
 import PublicSOSForm from '../components/PublicSOSForm';
 import AdminTriage from '../components/AdminTriage';
@@ -27,6 +27,19 @@ export default function CrisisTriagePage({
   onRefreshAll
 }) {
   const [subView, setSubView] = useState('split'); // 'split' | 'map-only' | 'triage-only'
+  const [focusedIncident, setFocusedIncident] = useState(null);
+  const mapSectionRef = useRef(null);
+
+  const handleSelectReport = (report) => {
+    if (!report) return;
+    setFocusedIncident({ report, nonce: Date.now() });
+    if (subView === 'triage-only') {
+      setSubView('split');
+    }
+    setTimeout(() => {
+      mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
+  };
 
   return (
     <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden p-2.5 sm:p-3 space-y-2.5 font-sans select-none">
@@ -140,11 +153,12 @@ export default function CrisisTriagePage({
       <div className="flex-1 min-h-0 overflow-hidden">
         {subView === 'split' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 h-full min-h-0">
-            <div className="lg:col-span-7 h-full min-h-0">
+            <div ref={mapSectionRef} className="lg:col-span-7 h-full min-h-0">
               <CrisisMap
                 sosReports={sosReports}
                 floodZones={floodZones}
                 onUpdateStatus={onUpdateStatus}
+                focusedIncident={focusedIncident}
               />
             </div>
 
@@ -153,6 +167,8 @@ export default function CrisisTriagePage({
                 sosReports={sosReports}
                 onUpdateStatus={onUpdateStatus}
                 onSimulateTelegram={onSimulateTelegram}
+                onSelectReport={handleSelectReport}
+                selectedReportId={focusedIncident?.report?.id ?? null}
                 compact={true}
               />
             </div>
@@ -165,6 +181,7 @@ export default function CrisisTriagePage({
               sosReports={sosReports}
               floodZones={floodZones}
               onUpdateStatus={onUpdateStatus}
+              focusedIncident={focusedIncident}
             />
           </div>
         )}
@@ -175,6 +192,8 @@ export default function CrisisTriagePage({
               sosReports={sosReports}
               onUpdateStatus={onUpdateStatus}
               onSimulateTelegram={onSimulateTelegram}
+              onSelectReport={handleSelectReport}
+              selectedReportId={focusedIncident?.report?.id ?? null}
               compact={false}
             />
           </div>

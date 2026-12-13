@@ -15,6 +15,8 @@ export default function AdminTriage({
   sosReports = [],
   onUpdateStatus,
   onSimulateTelegram,
+  onSelectReport,
+  selectedReportId = null,
   compact = false
 }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -181,18 +183,29 @@ export default function AdminTriage({
             {filteredReports.map((report) => {
               const isCritical = report.severity_score === 5;
               const isHigh = report.severity_score === 4;
+              const isSelected = selectedReportId === report.id;
 
               return (
                 <div
                   key={report.id}
-                  className="p-3.5 bg-slate-950/95 rounded-2xl border border-slate-800/90 space-y-2.5 shadow-md hover:border-slate-700 transition"
+                  onClick={() => {
+                    sounds.playClick();
+                    onSelectReport?.(report);
+                  }}
+                  title="Click to locate and zoom to this SOS on the map"
+                  className={`p-3.5 rounded-2xl border space-y-2.5 shadow-md transition cursor-pointer ${
+                    isSelected
+                      ? 'bg-cyan-950/35 border-cyan-400 ring-1 ring-cyan-400/50'
+                      : 'bg-slate-950/95 border-slate-800/90 hover:border-cyan-600/70'
+                  }`}
                 >
                   {/* Top Row: Location + Severity */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <MapPin className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                      <MapPin className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-cyan-300' : 'text-cyan-400'}`} />
                       <span className="font-bold text-white text-sm truncate">{report.location}</span>
                       <span className="text-[10px] font-mono text-slate-500">#{report.id}</span>
+                      <span className="text-[10px] text-cyan-400/80 hidden sm:inline">• Show on map</span>
                     </div>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
@@ -242,7 +255,8 @@ export default function AdminTriage({
                     <div className="flex items-center gap-1.5">
                       {report.status === 'PENDING' && (
                         <button
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             sounds.playDispatch();
                             onUpdateStatus(report.id, 'DISPATCHED');
                           }}
@@ -253,7 +267,8 @@ export default function AdminTriage({
                       )}
                       {report.status !== 'RESOLVED' ? (
                         <button
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             sounds.playPickup();
                             onUpdateStatus(report.id, 'RESOLVED');
                           }}
@@ -263,7 +278,8 @@ export default function AdminTriage({
                         </button>
                       ) : (
                         <button
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             sounds.playClick();
                             onUpdateStatus(report.id, 'PENDING');
                           }}
@@ -297,8 +313,19 @@ export default function AdminTriage({
                 {filteredReports.map((report) => {
                   const isCritical = report.severity_score === 5;
                   const isHigh = report.severity_score === 4;
+                  const isSelected = selectedReportId === report.id;
                   return (
-                    <tr key={report.id} className="hover:bg-slate-900/40 transition">
+                    <tr
+                      key={report.id}
+                      onClick={() => {
+                        sounds.playClick();
+                        onSelectReport?.(report);
+                      }}
+                      title="Click to locate on map"
+                      className={`transition cursor-pointer ${
+                        isSelected ? 'bg-cyan-950/35' : 'hover:bg-slate-900/40'
+                      }`}
+                    >
                       <td className="p-3 whitespace-nowrap">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
@@ -348,7 +375,8 @@ export default function AdminTriage({
                         <div className="flex items-center justify-end gap-1.5">
                           {report.status === 'PENDING' && (
                             <button
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 sounds.playDispatch();
                                 onUpdateStatus(report.id, 'DISPATCHED');
                               }}
@@ -359,7 +387,8 @@ export default function AdminTriage({
                           )}
                           {report.status !== 'RESOLVED' && (
                             <button
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 sounds.playPickup();
                                 onUpdateStatus(report.id, 'RESOLVED');
                               }}

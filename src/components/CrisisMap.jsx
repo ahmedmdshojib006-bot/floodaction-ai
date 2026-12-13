@@ -1,43 +1,67 @@
-import React, { useState, useMemo } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Circle, LayersControl, Tooltip } from 'react-leaflet';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, Circle, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { 
-  AlertTriangle, 
-  Layers, 
-  Compass, 
-  Users, 
-  LifeBuoy, 
-  CheckCircle, 
-  Clock, 
-  MapPin, 
-  ShieldAlert, 
-  Droplets,
+import {
+  AlertTriangle,
+  Layers,
+  Compass,
+  MapPin,
   Filter
 } from 'lucide-react';
 import { sounds } from '../utils/soundEffects';
 
+// Smooth fly-to controller that pans/zooms map and opens marker popup when a card is selected
+function MapFocusController({ focusedIncident, markerRefs, onEnsureReportVisible }) {
+  const map = useMap();
+
+  useEffect(() => {
+    const report = focusedIncident?.report;
+    if (!report || report.lat == null || report.lng == null) return;
+
+    onEnsureReportVisible?.(report);
+    map.invalidateSize();
+    map.flyTo([report.lat, report.lng], 13, { duration: 0.85 });
+
+    const timer = setTimeout(() => {
+      const marker = markerRefs.current[report.id];
+      if (marker && typeof marker.openPopup === 'function') {
+        marker.openPopup();
+      }
+    }, 450);
+
+    return () => clearTimeout(timer);
+  }, [focusedIncident, map, markerRefs, onEnsureReportVisible]);
+
+  return null;
+}
+
 // Helper to create custom color-coded HTML DivIcon for Leaflet markers
-function createCustomMarkerIcon(severity, priority, isPending) {
+function createCustomMarkerIcon(severity, priority, isPending, isSelected = false) {
   let bgColor = '#3b82f6'; // Blue
-  let borderColor = '#93c5fd';
+  let borderColor = isSelected ? '#22d3ee' : '#93c5fd';
   let pulseHtml = '';
 
   if (severity === 5) {
     bgColor = '#ef4444'; // Red (Critical)
-    borderColor = '#fca5a5';
+    borderColor = isSelected ? '#22d3ee' : '#fca5a5';
     pulseHtml = `<span style="position:absolute; top:-6px; left:-6px; width:44px; height:44px; border-radius:50%; border:2px solid #ef4444; opacity:0.75; animation:ping 1.5s cubic-bezier(0,0,0.2,1) infinite;"></span>`;
   } else if (severity === 4) {
     bgColor = '#f97316'; // Orange (High)
-    borderColor = '#fdba74';
+    borderColor = isSelected ? '#22d3ee' : '#fdba74';
   } else if (severity === 3) {
     bgColor = '#eab308'; // Yellow (Medium)
-    borderColor = '#fef08a';
+    borderColor = isSelected ? '#22d3ee' : '#fef08a';
   }
+
+  const selectedHalo = isSelected
+    ? `<span style="position:absolute; top:-8px; left:-8px; width:48px; height:48px; border-radius:50%; border:3px solid #22d3ee; box-shadow:0 0 18px #22d3ee; animation:ping 1.4s cubic-bezier(0,0,0.2,1) infinite;"></span>`
+    : '';
 
   const html = `
     <div style="position:relative; display:flex; align-items:center; justify-content:center; width:32px; height:32px;">
-      ${severity >= 4 && isPending ? pulseHtml : ''}
-      <div style="background-color:${bgColor}; border:2.5px solid ${borderColor}; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold; font-size:12px; font-family:monospace; box-shadow:0 0 12px rgba(0,0,0,0.6);">
+      ${selectedHalo}
+      ${!isSelected && severity >= 4 && isPending ? pulseHtml : ''}
+      <div style="background-color:${bgColor}; border:${isSelected ? '3px' : '2.5px'} solid ${borderColor}; width:${isSelected ? '32px' : '28px'}; height:${isSelected ? '32px' : '28px'}; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold; font-size:12px; font-family:monospace; box-shadow:0 0 12px rgba(0,0,0,0.6);">
         ${severity}
       </div>
     </div>
@@ -56,7 +80,7 @@ export default function CrisisMap({
   sosReports = [],
   floodZones = [],
   onUpdateStatus,
-  onSelectReport
+  focusedIncident = null
 }) {
   const [districtFilter, setDistrictFilter] = useState('ALL');
   const [severityFilter, setSeverityFilter] = useState('ALL');
@@ -64,6 +88,19 @@ export default function CrisisMap({
   const [showFloodZones, setShowFloodZones] = useState(true);
   const [showLegend, setShowLegend] = useState(false);
   const [mapBaseLayer, setMapBaseLayer] = useState('satellite'); // 'satellite' | 'streets'
+  const markerRefs = useRef({});
+
+  const ensureReportVisible = React.useCallback((report) => {
+    if (districtFilter !== 'ALL' && report.district?.toLowerCase() !== districtFilter.toLowerCase()) {
+      setDistrictFilter('ALL');
+    }
+    if (statusFilter !== 'ALL' && report.status !== statusFilter) {
+      setStatusFilter('ALL');
+    }
+    if (severityFilter !== 'ALL') {
+      setSeverityFilter('ALL');
+    }
+  }, [districtFilter, statusFilter, severityFilter]);
 
   // Bangladesh Flood Sector Center (Feni / Comilla / Noakhali centroid)
   const defaultCenter = [23.15, 91.38];
@@ -237,6 +274,11 @@ export default function CrisisMap({
           scrollWheelZoom={true}
           style={{ height: '100%', width: '100%', background: '#070b14' }}
         >
+          <MapFocusController
+            focusedIncident={focusedIncident}
+            markerRefs={markerRefs}
+            onEnsureReportVisible={ensureReportVisible}
+          />
           {/* Free High-Resolution Tile Layers with Dynamic Place Names & Road Labels */}
           {mapBaseLayer === 'satellite' ? (
             <>
@@ -313,13 +355,17 @@ export default function CrisisMap({
           {/* 2. Interactive SOS Incidents Layer */}
           {filteredReports.map((report) => {
             const isPending = report.status === 'PENDING';
-            const icon = createCustomMarkerIcon(report.severity_score, report.priority_level, isPending);
+            const isSelected = focusedIncident?.report?.id === report.id;
+            const icon = createCustomMarkerIcon(report.severity_score, report.priority_level, isPending, isSelected);
 
             return (
               <Marker
                 key={`sos-${report.id}`}
                 position={[report.lat, report.lng]}
                 icon={icon}
+                ref={(el) => {
+                  if (el) markerRefs.current[report.id] = el;
+                }}
               >
                 {/* Instant Place Name Tooltip on Zoom & Hover */}
                 <Tooltip direction="top" offset={[0, -18]} opacity={0.95}>
