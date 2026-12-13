@@ -158,10 +158,8 @@ export function formatReportTime(ts) {
   return `${dateStr} • ${timeStr}`;
 }
 
-function getTodayTimestamp(minutesAgo) {
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 1).getTime();
-  return new Date(Math.max(todayStart, now.getTime() - minutesAgo * 60000)).toISOString();
+function getPastTimestamp(hoursAgo) {
+  return new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
 }
 
 export const FALLBACK_SEED_REPORTS = [
@@ -179,7 +177,7 @@ export const FALLBACK_SEED_REPORTS = [
     lat: 23.2125,
     lng: 91.4361,
     status: 'PENDING',
-    created_at: getTodayTimestamp(7),
+    created_at: getPastTimestamp(26),
   },
   {
     id: 102,
@@ -195,7 +193,7 @@ export const FALLBACK_SEED_REPORTS = [
     lat: 22.8681,
     lng: 91.2828,
     status: 'PENDING',
-    created_at: getTodayTimestamp(15),
+    created_at: getPastTimestamp(28),
   },
   {
     id: 103,
@@ -211,7 +209,7 @@ export const FALLBACK_SEED_REPORTS = [
     lat: 23.55,
     lng: 91.13,
     status: 'DISPATCHED',
-    created_at: getTodayTimestamp(25),
+    created_at: getPastTimestamp(31),
   },
   {
     id: 104,
@@ -227,7 +225,7 @@ export const FALLBACK_SEED_REPORTS = [
     lat: 25.0833,
     lng: 91.9667,
     status: 'PENDING',
-    created_at: new Date(Date.now() - 86400000).toISOString(),
+    created_at: getPastTimestamp(42),
   },
   {
     id: 105,
@@ -243,7 +241,7 @@ export const FALLBACK_SEED_REPORTS = [
     lat: 23.0361,
     lng: 91.5186,
     status: 'PENDING',
-    created_at: new Date(Date.now() - 95000000).toISOString(),
+    created_at: getPastTimestamp(48),
   },
 ];
 

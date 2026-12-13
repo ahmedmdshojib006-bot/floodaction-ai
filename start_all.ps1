@@ -18,4 +18,7 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$RootDir'; & 
 Write-Host "Starting FloodAction AI Frontend (http://localhost:5173)..." -ForegroundColor Yellow
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$RootDir'; npm run dev"
 
-Write-Host "`nAll 3 services launched! Open http://localhost:5173 in your browser." -ForegroundColor White
+Start-Sleep -Seconds 3
+Start-Process "http://localhost:5173"
+
+Write-Host "`nAll 3 services launched! Opened http://localhost:5173 (live Telegram sync active here)." -ForegroundColor White

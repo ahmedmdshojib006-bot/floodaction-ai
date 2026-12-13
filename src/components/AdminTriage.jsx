@@ -186,9 +186,13 @@ export default function AdminTriage({
         {filteredReports.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full p-8 text-center bg-slate-950/60 rounded-2xl border border-slate-800">
             <AlertTriangle className="w-9 h-9 text-slate-600 mb-2" />
-            <h4 className="text-sm font-semibold text-slate-300">No Matching SOS Requests</h4>
+            <h4 className="text-sm font-semibold text-slate-300">
+              {statusFilter === 'TODAY' ? 'No New SOS Requests Today Yet' : 'No Matching SOS Requests'}
+            </h4>
             <p className="text-xs text-slate-500 max-w-xs mt-1">
-              Reset filters or send a new message from Quick SOS above.
+              {statusFilter === 'TODAY'
+                ? 'Send a new emergency message using Quick SOS above or Telegram (@flood_action_test_bot on localhost:5173) to see live requests for today.'
+                : 'Reset filters or send a new message from Quick SOS above.'}
             </p>
           </div>
         ) : viewMode === 'cards' ? (

@@ -69,17 +69,24 @@ export default function CrisisTriagePage({
           <span className="text-xs font-bold text-white">
             Live Flood SOS Overview
           </span>
-          <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold border ${
-            connectionStatus === 'connected'
-              ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
-              : connectionStatus === 'edge-offline'
-              ? 'bg-cyan-950 text-cyan-300 border-cyan-700'
-              : 'bg-amber-950 text-amber-300 border-amber-700'
-          }`}>
+          <span
+            title={
+              connectionStatus === 'edge-offline'
+                ? 'Static browser demo mode. For real-time Telegram Bot (@flood_action_test_bot) messages, run start_all.ps1 locally and open http://localhost:5173.'
+                : 'Connected to local FastAPI WebSocket & Telegram Bot backend'
+            }
+            className={`text-[10px] px-2 py-0.5 rounded-full font-semibold border ${
+              connectionStatus === 'connected'
+                ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                : connectionStatus === 'edge-offline'
+                ? 'bg-cyan-950 text-cyan-300 border-cyan-700'
+                : 'bg-amber-950 text-amber-300 border-amber-700'
+            }`}
+          >
             {connectionStatus === 'connected'
-              ? 'Live Sync'
+              ? 'Live Telegram + WS Sync'
               : connectionStatus === 'edge-offline'
-              ? 'Edge Offline Mode'
+              ? 'Edge Demo (Localhost for Telegram)'
               : 'Connecting...'}
           </span>
         </div>

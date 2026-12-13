@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 
 from backend.models.database import init_db, AsyncSessionLocal
@@ -118,11 +119,13 @@ async def seed_database():
         else:
             logger.info(f"Flood zones already present ({len(existing_zones)} zones).")
 
-        # Seed SOS Reports
+        # Seed SOS Reports (dated 1-2 days earlier so "Today" filter cleanly isolates fresh real-time SOS)
         if not existing_sos:
-            logger.info("Seeding 5 realistic Bangla/Banglish SOS reports...")
-            for item in SAMPLE_SOS_MESSAGES:
+            logger.info("Seeding 5 realistic Bangla/Banglish SOS reports (historical baseline)...")
+            now_utc = datetime.now(timezone.utc)
+            for idx, item in enumerate(SAMPLE_SOS_MESSAGES):
                 parsed = await parse_sos_message(item["text"])
+                sample_ts = now_utc - timedelta(hours=26 + idx * 4)
                 report = SOSReport(
                     raw_message=item["text"],
                     source=item["source"],
@@ -135,13 +138,29 @@ async def seed_database():
                     priority_level=parsed.get("priority_level", "HIGH"),
                     lat=parsed.get("lat", 23.0159),
                     lng=parsed.get("lng", 91.3976),
-                    status="PENDING"
+                    status="PENDING",
+                    created_at=sample_ts,
+                    updated_at=sample_ts
                 )
                 session.add(report)
             await session.commit()
             logger.info("5 sample SOS reports successfully seeded.")
         else:
             logger.info(f"SOS reports already present ({len(existing_sos)} reports).")
+            # Ensure initial historical sample records aren't mislabeled as Today's incoming SOS
+            now_utc = datetime.now(timezone.utc)
+            sample_lookup = {(m["text"], m["sender"]): idx for idx, m in enumerate(SAMPLE_SOS_MESSAGES)}
+            updated_samples = 0
+            for rep in existing_sos:
+                idx = sample_lookup.get((rep.raw_message, rep.sender_info))
+                if idx is not None and rep.created_at:
+                    rep_utc = rep.created_at if rep.created_at.tzinfo else rep.created_at.replace(tzinfo=timezone.utc)
+                    if rep_utc.date() >= now_utc.date():
+                        rep.created_at = now_utc - timedelta(hours=26 + idx * 4)
+                        updated_samples += 1
+            if updated_samples > 0:
+                await session.commit()
+                logger.info(f"Backdated {updated_samples} baseline sample SOS timestamps so 'Today' shows fresh SOS only.")
 
 if __name__ == "__main__":
     asyncio.run(seed_database())
