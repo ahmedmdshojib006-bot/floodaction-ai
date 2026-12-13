@@ -9,6 +9,7 @@ import {
   Filter
 } from 'lucide-react';
 import { sounds } from '../utils/soundEffects';
+import { isTodayLocal } from '../utils/clientSosParser';
 
 // Smooth fly-to controller that pans/zooms map and opens marker popup when a card is selected
 function MapFocusController({ focusedIncident, markerRefs, onEnsureReportVisible }) {
@@ -94,7 +95,9 @@ export default function CrisisMap({
     if (districtFilter !== 'ALL' && report.district?.toLowerCase() !== districtFilter.toLowerCase()) {
       setDistrictFilter('ALL');
     }
-    if (statusFilter !== 'ALL' && report.status !== statusFilter) {
+    if (statusFilter === 'TODAY' && !isTodayLocal(report.created_at)) {
+      setStatusFilter('ALL');
+    } else if (statusFilter !== 'ALL' && statusFilter !== 'TODAY' && report.status !== statusFilter) {
       setStatusFilter('ALL');
     }
     if (severityFilter !== 'ALL') {
@@ -110,7 +113,11 @@ export default function CrisisMap({
   const filteredReports = useMemo(() => {
     return sosReports.filter((r) => {
       if (districtFilter !== 'ALL' && r.district?.toLowerCase() !== districtFilter.toLowerCase()) return false;
-      if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
+      if (statusFilter === 'TODAY') {
+        if (!isTodayLocal(r.created_at)) return false;
+      } else if (statusFilter !== 'ALL' && r.status !== statusFilter) {
+        return false;
+      }
       if (severityFilter === 'CRITICAL' && r.severity_score !== 5) return false;
       if (severityFilter === 'HIGH' && r.severity_score !== 4) return false;
       if (severityFilter === 'MEDIUM' && r.severity_score !== 3) return false;
@@ -154,6 +161,7 @@ export default function CrisisMap({
             className="bg-transparent text-xs text-slate-200 outline-none cursor-pointer"
           >
             <option value="ALL" className="bg-slate-900 text-slate-200">All Status</option>
+            <option value="TODAY" className="bg-slate-900 text-cyan-300">Today (Latest)</option>
             <option value="PENDING" className="bg-slate-900 text-red-300">Needs Rescue</option>
             <option value="DISPATCHED" className="bg-slate-900 text-cyan-300">Boat Sent</option>
             <option value="RESOLVED" className="bg-slate-900 text-emerald-300">Safe</option>

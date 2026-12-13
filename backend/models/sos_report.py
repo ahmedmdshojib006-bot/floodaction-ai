@@ -48,8 +48,16 @@ class SOSReport(Base):
             "lat": self.lat,
             "lng": self.lng,
             "status": self.status,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": (
+                self.created_at.replace(tzinfo=timezone.utc).isoformat()
+                if self.created_at and self.created_at.tzinfo is None
+                else (self.created_at.isoformat() if self.created_at else None)
+            ),
+            "updated_at": (
+                self.updated_at.replace(tzinfo=timezone.utc).isoformat()
+                if self.updated_at and self.updated_at.tzinfo is None
+                else (self.updated_at.isoformat() if self.updated_at else None)
+            ),
         }
 
 # --- Pydantic Schemas ---

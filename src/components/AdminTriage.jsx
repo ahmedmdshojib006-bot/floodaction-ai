@@ -10,6 +10,7 @@ import {
   MapPin
 } from 'lucide-react';
 import { sounds } from '../utils/soundEffects';
+import { isTodayLocal, formatReportTime, parseReportDate } from '../utils/clientSosParser';
 
 export default function AdminTriage({
   sosReports = [],
@@ -27,8 +28,12 @@ export default function AdminTriage({
   const [telegramMsg] = useState('Feni Parshuram school chade 12 jon attka, pani barche, nouka lagbe!');
 
   const filteredReports = useMemo(() => {
-    return sosReports.filter((r) => {
-      if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
+    const filtered = sosReports.filter((r) => {
+      if (statusFilter === 'TODAY') {
+        if (!isTodayLocal(r.created_at)) return false;
+      } else if (statusFilter !== 'ALL' && r.status !== statusFilter) {
+        return false;
+      }
       if (severityFilter !== 'ALL' && r.severity_score !== parseInt(severityFilter, 10)) return false;
       if (needFilter !== 'ALL') {
         const needs = r.critical_needs || [];
@@ -42,6 +47,14 @@ export default function AdminTriage({
         if (!inLoc && !inMsg && !inDist) return false;
       }
       return true;
+    });
+
+    // Sort newest first (using parsed timestamps, falling back to id)
+    return [...filtered].sort((a, b) => {
+      const ta = parseReportDate(a.created_at)?.getTime() || 0;
+      const tb = parseReportDate(b.created_at)?.getTime() || 0;
+      if (tb !== ta) return tb - ta;
+      return (b.id || 0) - (a.id || 0);
     });
   }, [sosReports, statusFilter, severityFilter, needFilter, searchQuery]);
 
@@ -111,6 +124,7 @@ export default function AdminTriage({
             className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 outline-none cursor-pointer"
           >
             <option value="ALL">Status: All</option>
+            <option value="TODAY">Today (Latest)</option>
             <option value="PENDING">Pending Rescue</option>
             <option value="DISPATCHED">Boat Sent</option>
             <option value="RESOLVED">Marked Safe</option>
@@ -233,6 +247,11 @@ export default function AdminTriage({
                     <span className="px-2 py-0.5 rounded-md bg-slate-900 text-slate-400 border border-slate-800 text-[10px] font-mono">
                       {report.source}
                     </span>
+                    {report.created_at && (
+                      <span className="px-2 py-0.5 rounded-md bg-slate-900/90 text-slate-400 border border-slate-800/80 text-[10px]">
+                        {formatReportTime(report.created_at)}
+                      </span>
+                    )}
                     {report.critical_needs?.map((need, idx) => (
                       <span key={idx} className="px-2 py-0.5 rounded-md text-[10px] bg-cyan-950/50 text-cyan-200 border border-cyan-800/40 capitalize">
                         {need.replace('_', ' ')}

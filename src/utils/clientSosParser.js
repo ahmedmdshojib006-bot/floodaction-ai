@@ -131,6 +131,39 @@ export function parseSosClientSide(message) {
   };
 }
 
+export function parseReportDate(ts) {
+  if (!ts) return null;
+  const normalized = /(?:Z|[+-]\d{2}:\d{2})$/i.test(String(ts)) ? String(ts) : `${ts}Z`;
+  const d = new Date(normalized);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function isTodayLocal(ts) {
+  const d = parseReportDate(ts);
+  if (!d) return false;
+  const now = new Date();
+  return (
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
+  );
+}
+
+export function formatReportTime(ts) {
+  const d = parseReportDate(ts);
+  if (!d) return '';
+  const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (isTodayLocal(ts)) return `Today • ${timeStr}`;
+  const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return `${dateStr} • ${timeStr}`;
+}
+
+function getTodayTimestamp(minutesAgo) {
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 1).getTime();
+  return new Date(Math.max(todayStart, now.getTime() - minutesAgo * 60000)).toISOString();
+}
+
 export const FALLBACK_SEED_REPORTS = [
   {
     id: 101,
@@ -146,7 +179,7 @@ export const FALLBACK_SEED_REPORTS = [
     lat: 23.2125,
     lng: 91.4361,
     status: 'PENDING',
-    created_at: new Date(Date.now() - 420000).toISOString(),
+    created_at: getTodayTimestamp(7),
   },
   {
     id: 102,
@@ -162,7 +195,7 @@ export const FALLBACK_SEED_REPORTS = [
     lat: 22.8681,
     lng: 91.2828,
     status: 'PENDING',
-    created_at: new Date(Date.now() - 900000).toISOString(),
+    created_at: getTodayTimestamp(15),
   },
   {
     id: 103,
@@ -178,7 +211,7 @@ export const FALLBACK_SEED_REPORTS = [
     lat: 23.55,
     lng: 91.13,
     status: 'DISPATCHED',
-    created_at: new Date(Date.now() - 1500000).toISOString(),
+    created_at: getTodayTimestamp(25),
   },
   {
     id: 104,
@@ -194,7 +227,7 @@ export const FALLBACK_SEED_REPORTS = [
     lat: 25.0833,
     lng: 91.9667,
     status: 'PENDING',
-    created_at: new Date(Date.now() - 1900000).toISOString(),
+    created_at: new Date(Date.now() - 86400000).toISOString(),
   },
   {
     id: 105,
@@ -210,7 +243,7 @@ export const FALLBACK_SEED_REPORTS = [
     lat: 23.0361,
     lng: 91.5186,
     status: 'PENDING',
-    created_at: new Date(Date.now() - 2400000).toISOString(),
+    created_at: new Date(Date.now() - 95000000).toISOString(),
   },
 ];
 
