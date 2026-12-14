@@ -10,7 +10,8 @@ import {
   Sparkles,
   Radio,
   AlertTriangle,
-  HelpCircle
+  HelpCircle,
+  BookOpen
 } from 'lucide-react';
 import { sounds } from '../utils/soundEffects';
 
@@ -24,7 +25,8 @@ export default function Navbar({
   onToggleSound,
   onRunCongressDemo,
   isDemoRunning,
-  onOpenGuide
+  onOpenGuide,
+  onOpenDocs
 }) {
   const [tacticalTime, setTacticalTime] = useState('');
 
@@ -114,6 +116,18 @@ export default function Navbar({
 
         {/* Action Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            onClick={() => {
+              sounds.playClick();
+              onOpenDocs?.();
+            }}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-cyan-300 hover:text-white border border-cyan-800/70 text-xs font-semibold transition cursor-pointer"
+            title="Open Live YC Pitch Deck & Technical /docs"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-cyan-400" />
+            <span>/docs</span>
+          </button>
+
           <button
             onClick={() => {
               sounds.playClick();

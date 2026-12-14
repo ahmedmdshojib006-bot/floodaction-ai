@@ -113,3 +113,11 @@
 .glow-emerald {
   box-shadow: 0 0 15px rgba(16, 185, 129, 0.3);
 }
+
+@media print {
+  html, body, #root {
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+  }
+}

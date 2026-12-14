@@ -8,7 +8,7 @@ import {
 } from '../utils/clientSosParser';
 
 const RAW_API = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
-const API_BASE = RAW_API;
+export const API_BASE = RAW_API;
 const WS_BASE =
   import.meta.env.VITE_WS_URL ||
   `${RAW_API.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:')}/ws/live-feed`;
@@ -16,7 +16,7 @@ const WS_BASE =
 const IS_LOCAL_HOST =
   typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
 const HAS_REMOTE_API = Boolean(import.meta.env.VITE_API_URL);
-const AUTO_EDGE_ONLY = !IS_LOCAL_HOST && !HAS_REMOTE_API;
+export const AUTO_EDGE_ONLY = !IS_LOCAL_HOST && !HAS_REMOTE_API;
 
 export function useLiveUpdates() {
   const [sosReports, setSosReports] = useState(() => (AUTO_EDGE_ONLY ? FALLBACK_SEED_REPORTS : []));

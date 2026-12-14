@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import confetti from 'canvas-confetti';
 import Navbar from './components/Navbar';
 import QuickGuideModal from './components/QuickGuideModal';
@@ -8,6 +8,11 @@ import LogisticsPage from './pages/LogisticsPage';
 import AuditPage from './pages/AuditPage';
 import CrisisTriagePage from './pages/CrisisTriagePage';
 import { useLiveUpdates } from './hooks/useLiveUpdates';
+
+const DocsPage = lazy(() => import('./pages/DocsPage'));
+
+const isDocsPath = () =>
+  typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/docs';
 
 import { 
   INITIAL_BOATS, 
@@ -24,6 +29,27 @@ import { sounds } from './utils/soundEffects';
 export default function App() {
   // Navigation State: 'crisis-triage' | 'war-room' | 'ai-lab' | 'logistics' | 'audit'
   const [activePage, setActivePage] = useState('crisis-triage');
+  const [isDocsRoute, setIsDocsRoute] = useState(() => isDocsPath());
+
+  useEffect(() => {
+    const handlePopState = () => setIsDocsRoute(isDocsPath());
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateToDocs = useCallback(() => {
+    if (!isDocsPath()) {
+      window.history.pushState({}, '', '/docs');
+    }
+    setIsDocsRoute(true);
+  }, []);
+
+  const exitDocsRoute = useCallback(() => {
+    if (isDocsPath()) {
+      window.history.pushState({}, '', '/');
+    }
+    setIsDocsRoute(false);
+  }, []);
 
   // --- LIVE BACKEND WEBSOCKET & SOS STATE ---
   const {
@@ -555,6 +581,32 @@ export default function App() {
   const initialTotalPop = INITIAL_VILLAGES.reduce((acc, v) => acc + v.pop, 0);
   const totalRescued = initialTotalPop - totalTrapped;
 
+  if (isDocsRoute) {
+    return (
+      <Suspense
+        fallback={
+          <div className="h-screen w-screen bg-[#060911] text-cyan-300 flex items-center justify-center text-sm font-mono">
+            Loading FloodAction AI /docs Pitch Deck &amp; Documentation...
+          </div>
+        }
+      >
+        <DocsPage
+          onExitDocs={exitDocsRoute}
+          sosReports={sosReports}
+          floodZones={floodZones}
+          stats={stats}
+          connectionStatus={connectionStatus}
+          boats={boats}
+          shelters={shelters}
+          villages={rankedVillages}
+          optimizationResult={optimizationResult}
+          rerouteMetrics={rerouteMetrics}
+          logs={logs}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="h-screen w-screen bg-[#060911] text-slate-100 flex flex-col overflow-hidden antialiased">
       {/* 1. TOP CONGRESS NAVBAR */}
@@ -574,6 +626,7 @@ export default function App() {
         onRunCongressDemo={handleRunCongressDemo}
         isDemoRunning={isDemoRunning}
         onOpenGuide={() => setIsGuideOpen(true)}
+        onOpenDocs={navigateToDocs}
       />
 
       <QuickGuideModal
