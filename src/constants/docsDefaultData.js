@@ -23,7 +23,7 @@ export const DEFAULT_DOCS_STATE = {
     members: [
       {
         id: 'member-1',
-        name: 'Shojib Ahmed',
+        name: 'Md. Abu Yusuf',
         role: 'Team Lead • Full-Stack & AI Architecture',
         email: 'ahmedmdshojib006@gmail.com',
         avatarUrl: '',
