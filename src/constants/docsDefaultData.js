@@ -3,7 +3,7 @@ export const DEFAULT_DOCS_STATE = {
     title: 'FloodAction AI',
     subtitle: 'AI-Powered Flood Rescue Dispatch, Multilingual SOS Parsing & Sub-500ms Boat Routing System',
     version: '2.0.0',
-    lastPublishedAt: '2026-12-14T14:45:00Z',
+    lastPublishedAt: '2026-12-14T15:50:00Z',
     repoUrl: 'https://github.com/ahmedmdshojib006-bot/floodaction-ai',
     liveAppUrl: 'https://glistening-llama-c79fde.netlify.app',
     backendApiUrl: 'https://floodaction-ai-backend.onrender.com',
@@ -18,32 +18,56 @@ export const DEFAULT_DOCS_STATE = {
     scheduleLabel: 'AI Builders Congress 2026 Grand Finale Window'
   },
   team: {
-    teamName: 'Team ERROR 403',
+    teamName: 'Error 403',
     track: 'AI Builders Congress 2026 • ClimateSphere AI Finalist',
     members: [
       {
         id: 'member-1',
-        name: 'Md. Abu Yusuf',
+        name: 'Md Abu Yusuf',
         role: 'Team Lead • Full-Stack & AI Architecture',
         email: 'ahmedmdshojib006@gmail.com',
         avatarUrl: '',
-        bio: 'Designed the FastAPI + WebSocket backend, Telegram SOS pipeline, CVRP dispatcher, and React Tactical UI.'
+        bio: 'Architected the FastAPI + WebSocket backend, Telegram SOS pipeline, CVRP dispatcher, and React Tactical UI.'
       },
       {
         id: 'member-2',
-        name: 'Team ERROR 403 — Member 2',
+        name: 'Md. Adib Mahnun',
         role: 'ML Hydrology & Simulation Validation',
-        email: 'member2@error403-team.dev',
+        email: 'adib241-15-600@diu.edu.bd',
         avatarUrl: '',
-        bio: 'Click "Edit in Admin" to add teammate full name, photo, and verified email.'
+        bio: 'Contributed to hydrological risk modeling, comparative CVRP benchmark verification, and testing.'
       },
       {
         id: 'member-3',
-        name: 'Team ERROR 403 — Member 3',
+        name: 'Mahfuzur Rahman Evan',
         role: 'Geo-Spatial UX, Field Data & Presentation',
-        email: 'member3@error403-team.dev',
+        email: 'rahman241-35-297@diu.edu.bd',
         avatarUrl: '',
-        bio: 'Click "Edit in Admin" to add teammate full name, photo, and verified email.'
+        bio: 'Designed geo-spatial triage workflows, disaster coordinate mapping, and final presentation assets.'
+      },
+      {
+        id: 'member-4',
+        name: 'Anik Paul',
+        role: 'Frontend Engineering & Product Systems',
+        email: 'anik241-35-041@diu.edu.bd',
+        avatarUrl: '',
+        bio: 'Built interactive dashboard views, responsive triage interfaces, and live documentation UX.'
+      },
+      {
+        id: 'member-5',
+        name: 'AL KAFI RONY',
+        role: 'Backend Integration & System QA',
+        email: '',
+        avatarUrl: '',
+        bio: 'Supported disaster data structuring, end-to-end validation checks, and deployment verification.'
+      },
+      {
+        id: 'member-6',
+        name: 'Abdulganiyyu Muhammad Tukur',
+        role: 'AI Research, Strategy & Documentation',
+        email: 'abdulganiyyumuhammadtukur87@gmail.com',
+        avatarUrl: '',
+        bio: 'Contributed to AI triage evaluation, technical whitepaper synthesis, and compliance mapping.'
       }
     ]
   },

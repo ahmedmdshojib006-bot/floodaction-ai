@@ -28,7 +28,7 @@ import DocsTeamSection from '../components/docs/DocsTeamSection';
 import DocsAdminModal from '../components/docs/DocsAdminModal';
 import { API_BASE, AUTO_EDGE_ONLY } from '../hooks/useLiveUpdates';
 
-const STORAGE_KEY = 'floodaction_docs_state_v1';
+const STORAGE_KEY = 'floodaction_docs_state_v2';
 
 function loadLocalDocsBundle() {
   try {
