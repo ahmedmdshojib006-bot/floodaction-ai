@@ -200,7 +200,6 @@ SUBLOCALITY_HINTS = {
     "kandirpar": "Kandirpar",
     "boshurhat": "Bosurhat",
     "বসুরহাট": "Bosurhat",
-    "char elahi": "Char Elahi",
     "jaflong": "Jaflong",
     "bishnakandi": "Bishnakandi",
     "tamabil": "Tamabil",
@@ -389,7 +388,7 @@ def _extract_landmark_candidate(message: str) -> Optional[str]:
         return None
     phrase = match.group(1).strip()
     tokens = [t.lower() for t in re.split(r'\s+', phrase)]
-    if all(t in COMMON_GENERIC_TOKENS for t in tokens):
+    if all(t in COMMON_GENERIC_TOKENS or t in BANGLADESH_FLOOD_COORDINATES or t.isdigit() for t in tokens):
         return None
     return phrase
 
@@ -424,9 +423,9 @@ async def geocode_landmark_nominatim(query_text: str, district: Optional[str] = 
                 params={"q": query, "format": "jsonv2", "countrycodes": "bd", "limit": 1, "accept-language": "en"}
             )
             items = res.json() if res.status_code == 200 else []
-            if not items and " " in query_text.strip():
+            if not items and not use_dist and " " in query_text.strip():
                 first_word = query_text.strip().split()[0]
-                fallback_q = f"{first_word}, {district}, Bangladesh" if use_dist else f"{first_word}, Bangladesh"
+                fallback_q = f"{first_word}, Bangladesh"
                 res2 = await client.get(
                     "https://nominatim.openstreetmap.org/search",
                     params={"q": fallback_q, "format": "jsonv2", "countrycodes": "bd", "limit": 1, "accept-language": "en"}
@@ -593,7 +592,7 @@ Only return valid JSON. No markdown ticks.
     landmark = _extract_landmark_candidate(message)
     if landmark:
         refined = await geocode_landmark_nominatim(landmark, heuristic_res["district"])
-        if refined:
+        if refined and refined["location"].lower() != heuristic_res["district"].lower():
             heuristic_res["location"] = refined["location"]
             heuristic_res["district"] = refined["district"]
             heuristic_res["lat"] = refined["lat"]
