@@ -1,0 +1,322 @@
+{
+  "barishal": {
+    "district": "Barishal",
+    "lat": 22.705,
+    "lng": 90.3701
+  },
+  "bhola": {
+    "district": "Bhola",
+    "lat": 22.6876,
+    "lng": 90.644
+  },
+  "patuakhali": {
+    "district": "Patuakhali",
+    "lat": 22.3683,
+    "lng": 90.3458
+  },
+  "pirojpur": {
+    "district": "Pirojpur",
+    "lat": 22.5797,
+    "lng": 89.9752
+  },
+  "barguna": {
+    "district": "Barguna",
+    "lat": 22.1567,
+    "lng": 90.1176
+  },
+  "jhalokathi": {
+    "district": "Jhalokathi",
+    "lat": 22.6392,
+    "lng": 90.2039
+  },
+  "dhaka": {
+    "district": "Dhaka",
+    "lat": 23.7104,
+    "lng": 90.4074
+  },
+  "savar": {
+    "district": "Dhaka",
+    "lat": 23.8486,
+    "lng": 90.25
+  },
+  "gazipur": {
+    "district": "Gazipur",
+    "lat": 23.9984,
+    "lng": 90.4223
+  },
+  "narayanganj": {
+    "district": "Narayanganj",
+    "lat": 23.6135,
+    "lng": 90.503
+  },
+  "tangail": {
+    "district": "Tangail",
+    "lat": 24.2498,
+    "lng": 89.9166
+  },
+  "manikganj": {
+    "district": "Manikganj",
+    "lat": 23.8577,
+    "lng": 90.0096
+  },
+  "munshiganj": {
+    "district": "Munshiganj",
+    "lat": 23.5517,
+    "lng": 90.5346
+  },
+  "narsingdi": {
+    "district": "Narsingdi",
+    "lat": 23.923,
+    "lng": 90.7177
+  },
+  "faridpur": {
+    "district": "Faridpur",
+    "lat": 23.6061,
+    "lng": 89.8406
+  },
+  "gopalganj": {
+    "district": "Gopalganj",
+    "lat": 23.2235,
+    "lng": 90.0604
+  },
+  "madaripur": {
+    "district": "Madaripur",
+    "lat": 23.171,
+    "lng": 90.2094
+  },
+  "rajbari": {
+    "district": "Rajbari",
+    "lat": 23.7398,
+    "lng": 89.5704
+  },
+  "shariatpur": {
+    "district": "Shariatpur",
+    "lat": 23.21,
+    "lng": 90.35
+  },
+  "kishoreganj": {
+    "district": "Kishoreganj",
+    "lat": 24.4394,
+    "lng": 90.7829
+  },
+  "chattogram": {
+    "district": "Chattogram",
+    "lat": 22.3384,
+    "lng": 91.8317
+  },
+  "cox's bazar": {
+    "district": "Cox's Bazar",
+    "lat": 21.4397,
+    "lng": 92.0096
+  },
+  "bandarban": {
+    "district": "Bandarban",
+    "lat": 22.1953,
+    "lng": 92.2195
+  },
+  "rangamati": {
+    "district": "Rangamati",
+    "lat": 22.6432,
+    "lng": 92.1919
+  },
+  "khagrachhari": {
+    "district": "Khagrachhari",
+    "lat": 23.1079,
+    "lng": 91.9701
+  },
+  "brahmanbaria": {
+    "district": "Brahmanbaria",
+    "lat": 23.9746,
+    "lng": 91.1123
+  },
+  "chandpur": {
+    "district": "Chandpur",
+    "lat": 23.2271,
+    "lng": 90.6543
+  },
+  "lakshmipur": {
+    "district": "Lakshmipur",
+    "lat": 22.9443,
+    "lng": 90.83
+  },
+  "rajshahi": {
+    "district": "Rajshahi",
+    "lat": 24.374,
+    "lng": 88.6011
+  },
+  "bogura": {
+    "district": "Bogura",
+    "lat": 24.851,
+    "lng": 89.3711
+  },
+  "pabna": {
+    "district": "Pabna",
+    "lat": 24.0064,
+    "lng": 89.2372
+  },
+  "sirajganj": {
+    "district": "Sirajganj",
+    "lat": 24.4577,
+    "lng": 89.708
+  },
+  "natore": {
+    "district": "Natore",
+    "lat": 24.4111,
+    "lng": 88.9867
+  },
+  "naogaon": {
+    "district": "Naogaon",
+    "lat": 24.8042,
+    "lng": 88.9488
+  },
+  "chapainawabganj": {
+    "district": "Chapainawabganj",
+    "lat": 24.5903,
+    "lng": 88.2744
+  },
+  "joypurhat": {
+    "district": "Joypurhat",
+    "lat": 25.0945,
+    "lng": 89.0229
+  },
+  "khulna": {
+    "district": "Khulna",
+    "lat": 22.8098,
+    "lng": 89.5644
+  },
+  "satkhira": {
+    "district": "Satkhira",
+    "lat": 22.7082,
+    "lng": 89.0718
+  },
+  "bagerhat": {
+    "district": "Bagerhat",
+    "lat": 22.6566,
+    "lng": 89.7912
+  },
+  "kushtia": {
+    "district": "Kushtia",
+    "lat": 23.9028,
+    "lng": 89.1194
+  },
+  "chuadanga": {
+    "district": "Chuadanga",
+    "lat": 23.6033,
+    "lng": 88.8244
+  },
+  "jashore": {
+    "district": "Jashore",
+    "lat": 23.0842,
+    "lng": 89.1247
+  },
+  "jhenaidah": {
+    "district": "Jhenaidah",
+    "lat": 23.542,
+    "lng": 89.183
+  },
+  "magura": {
+    "district": "Magura",
+    "lat": 23.487,
+    "lng": 89.4159
+  },
+  "meherpur": {
+    "district": "Meherpur",
+    "lat": 23.7887,
+    "lng": 88.702
+  },
+  "narail": {
+    "district": "Narail",
+    "lat": 23.1551,
+    "lng": 89.4951
+  },
+  "rangpur": {
+    "district": "Rangpur",
+    "lat": 25.7466,
+    "lng": 89.2517
+  },
+  "dinajpur": {
+    "district": "Dinajpur",
+    "lat": 25.6274,
+    "lng": 88.6378
+  },
+  "kurigram": {
+    "district": "Kurigram",
+    "lat": 25.806,
+    "lng": 89.6434
+  },
+  "gaibandha": {
+    "district": "Gaibandha",
+    "lat": 25.3297,
+    "lng": 89.5435
+  },
+  "nilphamari": {
+    "district": "Nilphamari",
+    "lat": 25.9417,
+    "lng": 88.8467
+  },
+  "lalmonirhat": {
+    "district": "Lalmonirhat",
+    "lat": 25.9172,
+    "lng": 89.4459
+  },
+  "thakurgaon": {
+    "district": "Thakurgaon",
+    "lat": 26.031,
+    "lng": 88.4699
+  },
+  "panchagarh": {
+    "district": "Panchagarh",
+    "lat": 26.3334,
+    "lng": 88.5578
+  },
+  "mymensingh": {
+    "district": "Mymensingh",
+    "lat": 24.7564,
+    "lng": 90.4065
+  },
+  "jamalpur": {
+    "district": "Jamalpur",
+    "lat": 24.9197,
+    "lng": 89.9481
+  },
+  "sherpur": {
+    "district": "Sherpur",
+    "lat": 25.0188,
+    "lng": 90.0175
+  },
+  "habiganj": {
+    "district": "Habiganj",
+    "lat": 24.3804,
+    "lng": 91.413
+  },
+  "moulvibazar": {
+    "district": "Moulvibazar",
+    "lat": 24.4851,
+    "lng": 91.8802
+  },
+  "netrokona": {
+    "district": "Netrokona",
+    "lat": 24.8861,
+    "lng": 90.7794
+  },
+  "ashulia": {
+    "district": "Dhaka",
+    "lat": 23.897,
+    "lng": 90.329
+  },
+  "uttara": {
+    "district": "Dhaka",
+    "lat": 23.8693,
+    "lng": 90.3927
+  },
+  "mirpur": {
+    "district": "Dhaka",
+    "lat": 23.8203,
+    "lng": 90.371
+  },
+  "dhanmondi": {
+    "district": "Dhaka",
+    "lat": 23.7535,
+    "lng": 90.3703
+  }
+}

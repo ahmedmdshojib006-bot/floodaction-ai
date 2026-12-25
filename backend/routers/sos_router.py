@@ -52,14 +52,14 @@ async def submit_public_sos(
         raw_message=payload.message.strip(),
         source=payload.source or "WEB",
         sender_info=payload.sender_info,
-        location=parsed.get("location", "Unknown Flood Zone"),
-        district=parsed.get("district", "Feni"),
+        location=parsed.get("location", "Bangladesh (Sector Unspecified)"),
+        district=parsed.get("district", "Bangladesh"),
         people_count=parsed.get("people_count", 1),
         critical_needs=json.dumps(parsed.get("critical_needs", ["rescue_boat"])),
         severity_score=parsed.get("severity_score", 3),
         priority_level=parsed.get("priority_level", "MEDIUM"),
-        lat=parsed.get("lat", 23.0159),
-        lng=parsed.get("lng", 91.3976),
+        lat=parsed.get("lat", 23.6850),
+        lng=parsed.get("lng", 90.3563),
         status="PENDING"
     )
 
@@ -204,7 +204,12 @@ async def attach_or_create_gps_sos(
         created = cand.created_at
         if created and created.tzinfo is None:
             created = created.replace(tzinfo=timezone.utc)
-        if created and created >= cutoff and "[GPS]" not in (cand.location or ""):
+        if not (created and created >= cutoff and "[GPS]" not in (cand.location or "")):
+            continue
+        is_unspecified = cand.district in ("Bangladesh", "Unknown") or "Unspecified" in (cand.location or "")
+        same_district = (cand.district or "").lower() == (gps_district or "").lower()
+        nearby = abs((cand.lat or 0.0) - lat) < 0.45 and abs((cand.lng or 0.0) - lng) < 0.45
+        if is_unspecified or same_district or nearby:
             target_report = cand
             break
 
