@@ -217,7 +217,9 @@ BANGLISH_STOPWORDS = {
     "sadore", "sodore", "sadar", "সদর", "সদরে", "te", "er", "dike", "pase", "pashe", "kache",
     "ami", "amra", "amar", "tumi", "ekhane", "okhane", "jai", "jawa", "kothai", "bhai", "vai",
     "barche", "uthche", "uthtese", "dube", "geche", "nai", "chade", "chad", "tola", "tolai",
-    "shukna", "drinking", "medical", "rescue", "please", "immediately", "hospital"
+    "shukna", "drinking", "medical", "rescue", "please", "immediately", "hospital",
+    "bondi", "বন্দি", "elaka", "elakai", "area", "gram", "grame", "village", "place",
+    "bari", "barite", "thaka"
 }
 
 
@@ -421,28 +423,35 @@ async def geocode_landmark_nominatim(query_text: str, district: Optional[str] = 
                 "https://nominatim.openstreetmap.org/search",
                 params={"q": query, "format": "jsonv2", "countrycodes": "bd", "limit": 1, "accept-language": "en"}
             )
-        if res.status_code == 200:
-            items = res.json()
-            if items:
-                item = items[0]
-                lat = float(item["lat"])
-                lng = float(item["lon"])
-                if _is_inside_bangladesh(lat, lng):
-                    short_name = (item.get("name") or query_text).strip()
-                    display = item.get("display_name", "")
-                    resolved_dist = district if use_dist else "Bangladesh"
-                    if not use_dist and display:
-                        for part in [p.strip() for p in display.split(",")]:
-                            clean_p = part.replace(" District", "").replace(" Zila", "").strip()
-                            if clean_p.lower() in BANGLADESH_FLOOD_COORDINATES:
-                                resolved_dist = BANGLADESH_FLOOD_COORDINATES[clean_p.lower()]["district"]
-                                break
-                    return {
-                        "location": f"{short_name}, {resolved_dist}" if resolved_dist != short_name else short_name,
-                        "district": resolved_dist,
-                        "lat": lat,
-                        "lng": lng
-                    }
+            items = res.json() if res.status_code == 200 else []
+            if not items and " " in query_text.strip():
+                first_word = query_text.strip().split()[0]
+                fallback_q = f"{first_word}, {district}, Bangladesh" if use_dist else f"{first_word}, Bangladesh"
+                res2 = await client.get(
+                    "https://nominatim.openstreetmap.org/search",
+                    params={"q": fallback_q, "format": "jsonv2", "countrycodes": "bd", "limit": 1, "accept-language": "en"}
+                )
+                items = res2.json() if res2.status_code == 200 else []
+        if items:
+            item = items[0]
+            lat = float(item["lat"])
+            lng = float(item["lon"])
+            if _is_inside_bangladesh(lat, lng):
+                short_name = (item.get("name") or query_text).strip()
+                display = item.get("display_name", "")
+                resolved_dist = district if use_dist else "Bangladesh"
+                if not use_dist and display:
+                    for part in [p.strip() for p in display.split(",")]:
+                        clean_p = part.replace(" District", "").replace(" Zila", "").strip()
+                        if clean_p.lower() in BANGLADESH_FLOOD_COORDINATES:
+                            resolved_dist = BANGLADESH_FLOOD_COORDINATES[clean_p.lower()]["district"]
+                            break
+                return {
+                    "location": f"{short_name}, {resolved_dist}" if resolved_dist != short_name else short_name,
+                    "district": resolved_dist,
+                    "lat": lat,
+                    "lng": lng
+                }
     except Exception as err:
         logger.debug(f"Nominatim landmark lookup skipped ({err})")
     return None
