@@ -66,6 +66,9 @@ class SOSCreateRequest(BaseModel):
     message: str = Field(..., description="Unstructured SOS text in Bangla, Banglish, or English")
     source: Optional[str] = "WEB"
     sender_info: Optional[str] = None
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    location_override: Optional[str] = None
 
 class SOSStatusUpdate(BaseModel):
     status: str = Field(..., pattern="^(PENDING|DISPATCHED|RESOLVED)$")

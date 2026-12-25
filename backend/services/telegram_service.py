@@ -1,4 +1,5 @@
 import os
+import re
 import html
 import json
 import logging
@@ -47,7 +48,7 @@ async def safe_edit_or_reply(ack_msg, message, text: str, use_html: bool = True)
             await ack_msg.edit_text(text)
     except BadRequest as err:
         logger.warning(f"Telegram BadRequest on edit_text ({err}); retrying plain text...")
-        plain = text.replace("<b>", "").replace("</b>", "")
+        plain = re.sub(r"</?(?:b|i|code)>", "", text)
         try:
             await ack_msg.edit_text(plain)
         except Exception:
@@ -68,9 +69,10 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"স্বাগতম, {greeting_name}!\n\n"
         f"বন্যা কবলিত এলাকায় যে কোনো জরুরি উদ্ধার বা সহায়তার জন্য আপনার বার্তা এখানে বাংলায়, বাংলিশে বা ইংরেজিতে লিখুন।\n\n"
         f"📌 <b>আপনি সরাসরি যা লিখতে পারেন:</b>\n"
-        f"• আপনার এলাকা বা ইউনিয়ন (e.g. পরশুরাম, ফুলগাজী, ছাগলনাইয়া, লাকসাম, গোয়াইনঘাট)\n"
+        f"• আপনার এলাকা বা ইউনিয়ন (e.g. পরশুরাম, ফুলগাজী, ছাগলনাইয়া, লাকসাম, মহিপাল)\n"
         f"• কতজন মানুষ বা পরিবার আটকে আছেন\n"
-        f"• কি সহায়তা প্রয়োজন (বোট, খাবার, খাওয়ার পানি, ওষুধ, ডাক্তার)\n\n"
+        f"• কি সহায়তা প্রয়োজন (বোট, খাবার, খাওয়ার পানি, ওষুধ, ডাক্তার)\n"
+        f"• 📍 সবচেয়ে নিখুঁত লোকেশনের জন্য টেলিগ্রামের 📎 আইকন থেকে <b>Location</b> শেয়ার করতে পারেন\n\n"
         f"💡 উদাহরণ দেখতে /help কমান্ড চাপুন।"
     )
     await update.message.reply_text(msg, parse_mode="HTML")
@@ -158,6 +160,7 @@ async def handle_incoming_sos(update: Update, context: ContextTypes.DEFAULT_TYPE
                 await session.commit()
                 await session.refresh(rep)
                 data = rep.to_dict()
+                data["location_precision"] = parsed.get("location_precision", "sector_centroid")
 
             await manager.broadcast({
                 "event": "NEW_SOS_REPORT",
@@ -179,6 +182,7 @@ async def handle_incoming_sos(update: Update, context: ContextTypes.DEFAULT_TYPE
     people_count = data.get("people_count", 1)
     severity = data.get("severity_score", 4)
     priority = html.escape(str(data.get("priority_level", "HIGH")))
+    precision = data.get("location_precision", "sector_centroid")
     raw_needs = data.get("critical_needs", [])
     if isinstance(raw_needs, str):
         try:
@@ -190,6 +194,13 @@ async def handle_incoming_sos(update: Update, context: ContextTypes.DEFAULT_TYPE
     if not formatted_needs:
         formatted_needs = "উদ্ধারকারী বোট ও পানি"
 
+    gps_tip = ""
+    if precision in ("sector_centroid", "default_hub"):
+        gps_tip = (
+            "\n\n📍 <i>সঠিক বাড়ির অবস্থান জানাতে অনুগ্রহ করে নিচের 📎 (Attachment) আইকন থেকে "
+            "<b>Location</b> শেয়ার করুন — সাথে সাথে আপনার আগের রিকোয়েস্টেই এক্স্যাক্ট GPS যুক্ত হয়ে যাবে।</i>"
+        )
+
     reply_card = (
         f"✅ <b>জরুরি উদ্ধার অনুরোধ নথিভুক্ত করা হয়েছে!</b>\n\n"
         f"📍 <b>এলাকা:</b> {location}\n"
@@ -197,8 +208,85 @@ async def handle_incoming_sos(update: Update, context: ContextTypes.DEFAULT_TYPE
         f"👥 <b>আটকে পড়া মানুষ:</b> ~{people_count} জন\n"
         f"🆘 <b>প্রয়োজনীয় সহায়তা:</b> {html.escape(formatted_needs)}\n\n"
         f"🚨 নিকটস্থ উদ্ধারকারী দল ও লাইভ ম্যাপে আপডেট পাঠানো হয়েছে।"
+        f"{gps_tip}"
     )
     await safe_edit_or_reply(ack_msg, message, reply_card, use_html=True)
+
+
+async def handle_incoming_location(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Handles exact Telegram GPS Location pins (📎 -> Location) and attaches them to active SOS or logs new GPS SOS."""
+    message = update.message
+    if not message or not message.location:
+        return
+
+    lat = float(message.location.latitude)
+    lng = float(message.location.longitude)
+    user = update.effective_user
+    username = (user.username or user.first_name or f"User_{user.id}") if user else "Citizen"
+    chat_id = str(message.chat_id)
+    sender_info = f"@{username} (Telegram ID: {chat_id})"
+
+    logger.info(f"Telegram GPS Location received from @{username} (Chat ID {chat_id}): ({lat:.5f}, {lng:.5f})")
+    ack_msg = await message.reply_text("📍 আপনার এক্স্যাক্ট GPS অবস্থান ম্যাপে যুক্ত করা হচ্ছে...")
+
+    result = None
+    try:
+        endpoint = f"{BACKEND_URL}/api/sos/telegram-gps"
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            response = await client.post(
+                endpoint,
+                json={"chat_id": chat_id, "sender_info": sender_info, "lat": lat, "lng": lng}
+            )
+        if response.status_code == 200:
+            result = response.json()
+    except Exception as err:
+        logger.warning(f"Backend HTTP GPS endpoint failed ({err}); using direct DB handler fallback.")
+
+    if result is None:
+        try:
+            from backend.models.database import AsyncSessionLocal, init_db
+            from backend.routers.sos_router import attach_or_create_gps_sos
+
+            await init_db()
+            async with AsyncSessionLocal() as session:
+                result = await attach_or_create_gps_sos(
+                    db=session,
+                    chat_id=chat_id,
+                    sender_info=sender_info,
+                    lat=lat,
+                    lng=lng
+                )
+        except Exception as fallback_err:
+            logger.error(f"GPS direct fallback failed: {fallback_err}")
+            await safe_edit_or_reply(
+                ack_msg,
+                message,
+                "❌ দুঃখিত, GPS অবস্থানটি সেভ করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+                use_html=False
+            )
+            return
+
+    rep = result.get("report", {})
+    loc_label = html.escape(str(rep.get("location", f"{lat:.4f}, {lng:.4f} [GPS]")))
+    rep_id = rep.get("id", "")
+    action = result.get("action", "created")
+
+    if action == "updated":
+        reply_text = (
+            f"📍 <b>সঠিক GPS লোকেশন আপডেট সম্পন্ন হয়েছে!</b>\n\n"
+            f"🆔 <b>রিকোয়েস্ট আইডি:</b> #{rep_id}\n"
+            f"📌 <b>এক্স্যাক্ট অবস্থান:</b> {loc_label}\n"
+            f"🧭 <b>কোঅর্ডিনেট:</b> <code>{lat:.5f}, {lng:.5f}</code>\n\n"
+            f"🚤 ম্যাপের পিন এখন আপনার প্রকৃত অবস্থানে সরানো হয়েছে।"
+        )
+    else:
+        reply_text = (
+            f"📍 <b>লাইভ GPS উদ্ধার অনুরোধ নথিভুক্ত হয়েছে!</b>\n\n"
+            f"📌 <b>এক্স্যাক্ট অবস্থান:</b> {loc_label}\n"
+            f"🧭 <b>কোঅর্ডিনেট:</b> <code>{lat:.5f}, {lng:.5f}</code>\n\n"
+            f"💡 চাইলে এখন মেসেজ লিখে জানান কতজন আটকে আছেন ও কী কী সহায়তা লাগবে।"
+        )
+    await safe_edit_or_reply(ack_msg, message, reply_text, use_html=True)
 
 
 async def telegram_error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
@@ -223,6 +311,7 @@ def build_telegram_application():
 
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CommandHandler("help", help_command))
+    app.add_handler(MessageHandler(filters.LOCATION, handle_incoming_location))
     app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), handle_incoming_sos))
     app.add_error_handler(telegram_error_handler)
 

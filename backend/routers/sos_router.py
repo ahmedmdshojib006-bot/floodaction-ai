@@ -1,12 +1,14 @@
+from datetime import datetime, timedelta, timezone
 import json
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, desc, func
 
 from backend.models.database import get_db
 from backend.models.sos_report import SOSReport, SOSCreateRequest, SOSStatusUpdate
-from backend.services.ai_parser import parse_sos_message
+from backend.services.ai_parser import parse_sos_message, reverse_geocode_coordinates
 from backend.services.connection_manager import manager
 
 router = APIRouter(prefix="/api/sos", tags=["SOS Reports"])
@@ -90,19 +92,23 @@ async def parse_and_create_sos(
         raise HTTPException(status_code=400, detail="SOS message cannot be empty")
 
     parsed = await parse_sos_message(payload.message.strip())
+    exact_lat = payload.lat if payload.lat is not None else parsed.get("lat", 23.0159)
+    exact_lng = payload.lng if payload.lng is not None else parsed.get("lng", 91.3976)
+    final_loc = payload.location_override or parsed.get("location", "Feni Sector, Bangladesh")
+    precision = "gps" if (payload.lat is not None and payload.lng is not None) else parsed.get("location_precision", "sector_centroid")
 
     report = SOSReport(
         raw_message=payload.message.strip(),
         source=payload.source or "TELEGRAM",
         sender_info=payload.sender_info,
-        location=parsed.get("location", "Feni Sector, Bangladesh"),
+        location=final_loc,
         district=parsed.get("district", "Feni"),
         people_count=parsed.get("people_count", 1),
         critical_needs=json.dumps(parsed.get("critical_needs", ["rescue_boat"])),
         severity_score=parsed.get("severity_score", 3),
         priority_level=parsed.get("priority_level", "MEDIUM"),
-        lat=parsed.get("lat", 23.0159),
-        lng=parsed.get("lng", 91.3976),
+        lat=exact_lat,
+        lng=exact_lng,
         status="PENDING"
     )
 
@@ -130,6 +136,7 @@ async def parse_and_create_sos(
         "priority_level": report.priority_level,
         "lat": report.lat,
         "lng": report.lng,
+        "location_precision": precision,
         "created_at": report_dict.get("created_at")
     }
 
@@ -160,6 +167,102 @@ async def update_sos_status(
     })
 
     return report_dict
+
+class TelegramGPSAttachRequest(BaseModel):
+    chat_id: str
+    sender_info: str
+    lat: float
+    lng: float
+
+
+async def attach_or_create_gps_sos(
+    db: AsyncSession,
+    chat_id: str,
+    sender_info: str,
+    lat: float,
+    lng: float
+) -> dict:
+    """Updates an active recent Telegram SOS from the same user with exact GPS, or creates a new GPS-pinned SOS."""
+    geo = await reverse_geocode_coordinates(lat, lng)
+    gps_location = geo["location"]
+    gps_district = geo["district"]
+
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=30)
+    query = (
+        select(SOSReport)
+        .where(SOSReport.source == "TELEGRAM")
+        .where(SOSReport.status == "PENDING")
+        .where(SOSReport.sender_info.contains(chat_id))
+        .order_by(desc(SOSReport.created_at))
+        .limit(3)
+    )
+    res = await db.execute(query)
+    candidates = res.scalars().all()
+
+    target_report = None
+    for cand in candidates:
+        created = cand.created_at
+        if created and created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        if created and created >= cutoff and "[GPS]" not in (cand.location or ""):
+            target_report = cand
+            break
+
+    if target_report is not None:
+        target_report.location = gps_location
+        target_report.district = gps_district
+        target_report.lat = lat
+        target_report.lng = lng
+        target_report.updated_at = datetime.now(timezone.utc)
+        await db.commit()
+        await db.refresh(target_report)
+        report_dict = target_report.to_dict()
+        await manager.broadcast({
+            "event": "SOS_STATUS_UPDATED",
+            "data": report_dict,
+            "message": f"📍 Exact GPS pinned for SOS #{target_report.id}: {gps_location}"
+        })
+        return {"action": "updated", "report": report_dict}
+
+    new_rep = SOSReport(
+        raw_message=f"📍 Live Telegram GPS SOS shared from {gps_location}",
+        source="TELEGRAM",
+        sender_info=sender_info,
+        location=gps_location,
+        district=gps_district,
+        people_count=1,
+        critical_needs=json.dumps(["rescue_boat", "drinking_water"]),
+        severity_score=4,
+        priority_level="HIGH",
+        lat=lat,
+        lng=lng,
+        status="PENDING"
+    )
+    db.add(new_rep)
+    await db.commit()
+    await db.refresh(new_rep)
+    report_dict = new_rep.to_dict()
+    await manager.broadcast({
+        "event": "NEW_SOS_REPORT",
+        "data": report_dict,
+        "message": f"📍 [GPS SOS] {gps_location}: exact coordinates received!"
+    })
+    return {"action": "created", "report": report_dict}
+
+
+@router.post("/telegram-gps")
+async def attach_telegram_gps(
+    payload: TelegramGPSAttachRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    return await attach_or_create_gps_sos(
+        db=db,
+        chat_id=payload.chat_id,
+        sender_info=payload.sender_info,
+        lat=payload.lat,
+        lng=payload.lng
+    )
+
 
 @router.get("/stats")
 async def get_sos_stats(db: AsyncSession = Depends(get_db)):
